@@ -1,0 +1,371 @@
+import { readResource } from './storage.mjs';
+import { button, crumbs, definition, el, formula, heading, kindNames, link, message, modules, rowLink, rows,
+  section, textMath, values } from './ui.mjs';
+
+const encode = encodeURIComponent;
+const formatNumber = value => value.toLocaleString('zh-CN');
+
+function start(module, scope, title) {
+  return link('开始自练', `/questions/${module}`, { scope, title }, 'button primary');
+}
+
+function mathList(title, items, descriptor, path) {
+  return section(title, rows(items.map(x =>
+    rowLink(x.title, `${path}/${encode(x.id)}`, descriptor(x), `${formatNumber(x.count)} 题`))));
+}
+
+export async function mathCourse(ctx, id) {
+  const stages = await readResource(ctx.active, 'directory', 'math');
+  const catalog = (await ctx.catalog('math')).filter(q => q.state === 'candidate');
+  const counts = new Map();
+  for (const row of catalog) {
+    const chart = row.topicId.slice(0, row.topicId.lastIndexOf('.s'));
+    for (const k of [row.topicId, row.stageId, chart]) counts.set(k, 1 + (counts.get(k) || 0));
+  }
+  const withCounts = list => list.map(n => ({ ...n, count: counts.get(n.id) || 0 }));
+  const stage = stages.find(s => s.id === id || s.chapters.some(c => c.id === id || c.topics.some(t => t.id === id)));
+  const chapter = stage?.chapters.find(c => c.id === id || c.topics.some(t => t.id === id));
+  const topic = chapter?.topics.find(t => t.id === id);
+  if (id && !stage) return message('这个知识点不在当前目录中。', 'warn');
+  if (!stage) {
+    const search = el('input', { type: 'search', placeholder: '搜索 98 个知识点', 'aria-label': '搜索数学知识点' });
+    const found = el('div', { hidden: true });
+    const directory = mathList('学习阶段', withCounts(stages), s => `${s.chapters.length} 章 · ${s.topic_count} 个知识点`, '/math');
+    search.addEventListener('input', () => {
+      const needle = search.value.trim().toLocaleLowerCase();
+      found.hidden = !needle;
+      directory.hidden = Boolean(needle);
+      if (!needle) return;
+      const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
+      const matches = topics.filter(t => [t.title, t.source_text, ...t.search_tags]
+        .some(v => String(v).toLocaleLowerCase().includes(needle)));
+      found.replaceChildren(rows(withCounts(matches).map(t => rowLink(t.title, `/math/${encode(t.id)}`,
+        t.chapter, `${formatNumber(t.count)} 题`)), '没有匹配的知识点。'));
+    });
+    const books = await ctx.catalog('math');
+    const sources = [...new Set(books.map(q => q.source_bank).filter(Boolean))];
+    const labels = { ZY:'张宇 1000 题', LL:'李林 880 题', PE:'上海插班生历年真题' };
+    const shelves = sources.map(source => {
+      const grouped = new Map();
+      for (const q of books.filter(q => q.source_bank === source)) {
+        const chapter = q.original_chapter || '原书章节待核';
+        grouped.set(chapter, (grouped.get(chapter) || 0) + 1);
+      }
+      return el('details', {class:'book-shelf'}, el('summary',{},labels[source] || source),
+        rows([...grouped].map(([chapter,count]) => rowLink(chapter,'/questions/math','',count+' 题',
+          { scope:'sourcebook:'+JSON.stringify([source,chapter]), title:chapter }))));
+    });
+    return el('div',{class:'subject-hub math-hub'},heading('高等数学','6 个阶段 · 11 章 · 98 个知识点',
+      el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
+        link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'),
+        document.documentElement.dataset.local==='true' && link('考研原卷','/legacy-exams',{},'button'))),
+      el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),section('按原书学习',shelves)));
+  }
+  const current = topic || chapter || stage;
+  const nav = [['首页', '/'], ['高等数学', '/math']];
+  if (chapter) nav.push([stage.title, `/math/${encode(stage.id)}`]);
+  if (topic) nav.push([chapter.title, `/math/${encode(chapter.id)}`]);
+  nav.push([current.title]);
+  const count = counts.get(current.id) || 0;
+  const formulaCards = topic ? (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id)) : [];
+  const actions = el('div', { class: 'head-actions' },
+    count > 0 && start('math', current.id, current.title),
+    formulaCards.length > 0 && link('公式卡', '/formulas', { topic: topic.id }, 'button'));
+  const chapterQuestions = chapter && !topic ? catalog.filter(q => q.chapterId === chapter.id).slice(0, 6) : [];
+  return el('div', {}, crumbs(...nav), heading(current.title, `${formatNumber(count)} 道候选自练题`, actions),
+    topic ? el('div', {},
+      topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
+      count === 0 ? message('该知识点暂无已归类的候选自练题。') :
+        link('查看题目列表', '/questions/math', { scope: topic.id, title: topic.title }, 'button'),
+      formulaCards.length ? section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
+        `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash })))) : '') :
+      chapter ? el('div', {},
+        section('本章练习', rows(chapterQuestions.map(q => rowLink(textMath(q.title, 'span'),
+          '/practice/math/question/' + encode(q.id), q.source, undefined, { scope: chapter.id })), '本章暂无已归类的题目。')),
+        mathList('知识点', withCounts(chapter.topics), () => '', '/math')) :
+        mathList('章节', withCounts(stage.chapters), c => `${c.topics.length} 个知识点`, '/math'));
+}
+
+export async function economicsCourse(ctx) {
+  const choice = await ctx.catalog('economics_choice');
+  const definitionQuestions = await ctx.catalog('economics_definition');
+  function questionModule(mod, catalog) {
+    const count = catalog.filter(x => x.state === 'candidate').length;
+    return rowLink(modules[mod], `/questions/${mod}`, `${count} 道候选自练题`, `${catalog.length} 题`);
+  }
+  return el('div',{class:'subject-hub economics-hub'},heading('经济学','高鸿业《西方经济学》第八版 · 微观与宏观'),
+    el('div',{class:'subject-columns'},section('教材', rows([
+      rowLink('微观经济学', '/book/micro', 'V0.47.0 · 教材学习候选'),
+      rowLink('宏观经济学', '/book/macro', 'V0.87.0 草稿 · 教材学习候选'),
+    ])),
+    section('自练题库', rows([questionModule('economics_choice', choice), questionModule('economics_definition', definitionQuestions)]))));
+}
+
+export async function englishCourse(ctx) {
+  const exercise = async module => {
+    const list = await ctx.catalog(module);
+    const passages = list.filter(r => r.kind === 'passage');
+    const active = passages.filter(r => r.state === 'candidate').length;
+    return rowLink(modules[module], `/questions/${module}`, `${active} 篇文章可自练`,
+      `${passages.length} 篇 · ${list.length - passages.length} 题`);
+  };
+  return el('div',{class:'subject-hub english-hub'},heading('英语','六级选词填空与仔细阅读'),
+    el('div',{class:'subject-columns'},section('专项练习',rows(await Promise.all(['word_bank','careful_reading'].map(exercise)))),
+    section('考试专项',el('dl',{class:'exam-coverage'},[
+      ['听力 · 35 分','本版尚未接入听力训练材料。'],
+      ['仔细阅读 · 20 分','按原文和小题练习。'],['选词填空 · 15 分','按篇选词，可逐空或整篇提交。'],
+      ['七选五 · 15 分','可练 0 篇。50 篇候选材料仍待审核。'],['作文 · 15 分','本版尚未接入作文题库。'],
+    ].map(([title,note])=>el('div',{},el('dt',{},title),el('dd',{},note)))))));
+}
+
+function figurePlot(plot, title) {
+  if (!plot || !plot.x_range || !plot.y_range || !Array.isArray(plot.points) || plot.points.length < 2) return null;
+  const [minX, maxX] = plot.x_range;
+  const [minY, maxY] = plot.y_range;
+  if (![minX, maxX, minY, maxY].every(Number.isFinite) || !(maxX > minX && maxY > minY) ||
+      !plot.points.every(p => Number.isFinite(p[plot.x]) && Number.isFinite(p[plot.y]))) return null;
+  const canvas = el('canvas', { width: 640, height: 384, role: 'img',
+    'aria-label': `${title}，横轴 ${plot.x}，纵轴 ${plot.y}` });
+  const redraw = () => {
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    const fg = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#1a2725';
+    const stroke = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#136553';
+    const x = v => 57 + 538 * (v - minX) / (maxX - minX);
+    const y = v => 327 - 277 * (v - minY) / (maxY - minY);
+    c.clearRect(0, 0, 640, 384);
+    c.lineWidth = 2;
+    c.strokeStyle = fg;
+    c.fillStyle = fg;
+    c.font = '20px system-ui';
+    c.beginPath(); c.moveTo(57, 45); c.lineTo(57, 327); c.lineTo(600, 327); c.stroke();
+    c.fillText(plot.x, 603, 331);
+    c.fillText(plot.y, 46, 37);
+    c.font = '16px system-ui';
+    c.fillText(String(minX), 49, 353);
+    c.fillText(String(maxX), 570, 353);
+    c.fillText(String(maxY), 25, 54);
+    c.strokeStyle = stroke;
+    c.lineWidth = 4;
+    c.beginPath();
+    plot.points.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](x(p[plot.x]), y(p[plot.y])));
+    c.stroke();
+    c.fillStyle = stroke;
+    for (const p of plot.points) {
+      const px = x(p[plot.x]), py = y(p[plot.y]);
+      c.beginPath();
+      c.arc(px, py, 4, 0, 2 * Math.PI);
+      c.fill();
+      if (p.label) c.fillText(p.label, px + 9, py - 8);
+    }
+  };
+  setTimeout(redraw, 0);
+  return el('figure', { class: 'plot' }, canvas, el('figcaption', {}, '按现有教材标示数据重绘。'),
+    el('details', {}, el('summary', {}, '图形数据'), textMath(plot.points.map(x =>
+      `${x.label || ''}（${plot.x} = ${x[plot.x]}，${plot.y} = ${x[plot.y]}）`).join('\n'))));
+}
+
+function sourceLines(item) {
+  const items = item.locations || [];
+  const unique = new Set(items.map(location => [
+    location.printed_page != null && `教材 ${location.printed_page} 页`,
+    location.pdf_page != null && `PDF ${location.pdf_page} 页`, location.locator,
+  ].filter(Boolean).join(' · ')).filter(Boolean));
+  if (item.printed_page != null) unique.add(`教材 ${item.printed_page} 页`);
+  if (item.pdf_page != null) unique.add(`PDF ${item.pdf_page} 页`);
+  return [...unique];
+}
+
+function table(item) {
+  if (!Array.isArray(item.columns) || !Array.isArray(item.rows)) return null;
+  return el('div', { class: 'table-wrap' }, el('table', {},
+    el('thead', {}, el('tr', {}, item.columns.map(x => el('th', { scope: 'col' }, typeof x === 'object' ? x.label || x.name || x.key : x)))),
+    el('tbody', {}, item.rows.map(x => el('tr', {}, (Array.isArray(x) ? x : item.columns.map(c =>
+      x[typeof c === 'object' ? c.key || c.id || c.name : c])).map(x => textMath(x, 'td')))))));
+}
+
+function noteTitle(row) {
+  return row.title || row.source_index || (row.original_number && `图 ${row.original_number}`) ||
+    kindNames[row.kind] || '教材资料';
+}
+
+function knowledgeBody(item) {
+  const fields = [
+    ['概念与定义', item.definition], ['教材摘要', item.summary !== item.definition ? item.summary : null],
+    ['术语', item.terms], ['前提假设', item.assumptions], ['适用条件', item.conditions],
+    ['变量与符号', item.variables], ['推导步骤', item.derivation_steps], ['特殊情况', item.special_cases],
+    ['坐标轴', [item.x_axis && `横轴 ${item.x_axis}`, item.y_axis && `纵轴 ${item.y_axis}`].filter(Boolean)],
+    ['曲线', item.curves], ['均衡与交点', [...values(item.equilibria), ...values(item.intersections)]],
+    ['曲线移动', [...values(item.shifts), ...values(item.movements)]], ['阴影区域', item.shaded_regions],
+    ['结论', item.conclusions], ['经济含义', item.meaning], ['已有算例', item.example],
+    ['易错点', item.common_errors], ['教材习题', item.source_index],
+    ['教材页码与位置', sourceLines(item)],
+  ];
+  return el('article', { class: 'study-card textbook-card' },
+    item.latex && formula(item.latex, true),
+    item.kind === 'figures' && (figurePlot(item.plot, noteTitle(item)) ||
+      message('此图按已收录的坐标、曲线和经济含义阅读。')),
+    item.kind === 'tables' && table(item),
+    fields.map(([label, value]) => definition(label, value)),
+    !sourceLines(item).length && message('当前条目缺少可核对的教材页码。', 'warn'));
+}
+
+const bookNames = { micro: '微观经济学', macro: '宏观经济学' };
+
+function catalogForChapter(list, node) {
+  const found = node.id.match(/\.c(\d+)$/);
+  if (!found) return [];
+  const number = Number(found[1]);
+  return list.filter(x => {
+    const chapterMatch = x.chapter?.match(/^第\s*(\d+)\s*章/);
+    return x.unit === (node.id.includes('.micro.') ? '微观经济学' : '宏观经济学') && chapterMatch && Number(chapterMatch[1]) === number && x.state === 'candidate';
+  });
+}
+
+async function chapterActions(ctx, node) {
+  if (node.kind !== 'chapter') return null;
+  const actions = [];
+  for (const module of ['economics_choice', 'economics_definition']) {
+    const match = catalogForChapter(await ctx.catalog(module), node);
+    const chapterNumber = node.id.match(/\.c(\d+)$/)?.[1];
+    if (match.length && chapterNumber) actions.push(link(`自练 · ${module === 'economics_choice' ? '选择' : '名词解释'} ${match.length} 题`,
+      `/questions/${module}`, { scope: 'bookchapter:' + (node.id.includes('.micro.') ? '微观经济学' : '宏观经济学') + ':' + Number(chapterNumber), title: node.title }, 'button'));
+  }
+  return actions.length ? el('div', { class: 'head-actions' }, actions) : null;
+}
+
+export async function bookCourse(ctx, domain, nodeId, itemId) {
+  if (!bookNames[domain]) return message('未找到这本教材。', 'warn');
+  const [dir, version] = await Promise.all([
+    readResource(ctx.active, 'directory', domain), readResource(ctx.active, 'directory', domain + '-version'),
+  ]);
+  const index = new Map(dir.map(n => [n.id, n]));
+  const book = dir.find(n => n.kind === 'book');
+  const path = `/book/${domain}`;
+  const node = nodeId ? index.get(nodeId) : book;
+  if (!node) return message('此章或小节不在教材学习目录。', 'warn');
+  const ordered = [];
+  for (let current = node; current; current = index.get(current.parent_id)) ordered.unshift(current);
+  const navigation = [['首页', '/'], ['经济学', '/econ'], ...ordered.map(n =>
+    [n.kind === 'book' ? bookNames[domain] : n.title, itemId || n !== node ?
+      n.kind === 'book' ? path : path + '/' + encode(n.id) : undefined])];
+  if (itemId) {
+    const item = await readResource(ctx.active, 'knowledge', itemId);
+    if (!item || item.section_id !== node.id) return message('此教材记录不在当前目录。', 'warn');
+    const attached = await Promise.all((item.links || []).map(id => readResource(ctx.active, 'knowledge', id).catch(() => undefined)));
+    navigation.push([kindNames[item.kind] || '资料']);
+    return el('div', {}, crumbs(...navigation), heading(noteTitle(item),
+      (kindNames[item.kind] || '教材资料') + (domain === 'macro' ? ' · 宏观草稿' : ' · 教材学习候选')),
+    knowledgeBody(item), attached.some(Boolean) ? section('配套教材内容', rows(attached.filter(Boolean).map(x =>
+      rowLink(noteTitle(x), `${path}/${encode(x.section_id)}/${encode(x.id)}`, kindNames[x.kind])))) : '');
+  }
+  const children = dir.filter(n => n.parent_id === node.id).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const entries = await readResource(ctx.active, 'section', node.id) || [];
+  const readPath = location.hash.split('?')[0].slice(1);
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  if (params.has('read') && entries.length) {
+    const offset = Math.min(entries.length-1,Math.max(0, parseInt(params.get('read'),10) || 0));
+    const group = entries.slice(offset,offset+6);
+    const contents = await Promise.all(group.map(row => readResource(ctx.active,'knowledge',row.id)));
+    const byParent = new Map();
+    for (const n of dir) {
+      if (!byParent.has(n.parent_id)) byParent.set(n.parent_id,[]);
+      byParent.get(n.parent_id).push(n);
+    }
+    for (const list of byParent.values()) list.sort((a,b)=>a.order-b.order);
+    function flatten(parent) {
+      return [parent,...(byParent.get(parent.id)||[]).flatMap(flatten)];
+    }
+    const linear = flatten(book);
+    // Some material belongs directly to a chapter, some to a section or subsection.
+    async function adjacent(delta) {
+      for (let pos=linear.indexOf(node)+delta;pos>=0 && pos<linear.length;pos+=delta) {
+        const next=linear[pos];
+        const local=await readResource(ctx.active,'section',next.id);
+        if (local?.length) {
+          return link(delta>0?'下一节':'上一节',path+'/'+encode(next.id),
+            {read:delta>0?0:Math.floor((local.length-1)/6)*6},'button');
+        }
+      }
+      return null;
+    }
+    const chapter = ordered.find(n=>n.kind==='chapter');
+    const siblingLinks=(chapter?flatten(chapter):byParent.get(book.id)||[]).map(n=>{
+      const a=link(n.title,path+'/'+encode(n.id),{read:0},'outline-link');
+      if(n===node)a.setAttribute('aria-current','location');
+      a.dataset.depth=n.kind;
+      return a;
+    });
+    const outline=el('nav',{'aria-label':'教材阅读目录',class:'reader-outline'},
+      el('h2',{},chapter?.title || bookNames[domain]),link('全书目录',path),siblingLinks);
+    const previous=offset>0 ? link('上一组',readPath,{read:Math.max(0,offset-6)},'button') : await adjacent(-1);
+    const next=offset+6<entries.length ? link('继续阅读',readPath,{read:offset+6},'button primary') : await adjacent(1);
+    return el('div',{},crumbs(...navigation),el('div',{class:'reader-layout'},outline,
+      el('div',{class:'book-reader'},heading(node.title,bookNames[domain]),
+        link('章节目录',path,{},'button compact-outline'),
+        contents.map(item=>el('section',{},el('h2',{},noteTitle(item)),knowledgeBody(item))),
+        chapter && await chapterActions(ctx,chapter),el('nav',{class:'actions','aria-label':'阅读翻页'},previous,next))));
+
+  }
+  const fullSearch = el('input',{type:'search',placeholder:'术语、公式或教材正文','aria-label':'全书检索'});
+  const hits = el('div',{class:'book-hits'});
+  async function searchBook(event) {
+    event.preventDefault();
+    const needle = fullSearch.value.trim().toLocaleLowerCase();
+    if (!needle) return hits.replaceChildren();
+    const matches = [];
+    hits.textContent = '正在检索本机教材…';
+    try {
+      for (const key of await readResource(ctx.active,'directory',domain+'-search') || []) {
+        const batch = await readResource(ctx.active,'book-search',key);
+        matches.push(...batch.filter(row => row[3].includes(needle)));
+      }
+      if (needle !== fullSearch.value.trim().toLocaleLowerCase()) return;
+      let shown = 0;
+      hits.replaceChildren(el('p',{},matches.length+' 条匹配'));
+      function more() {
+        const items = matches.slice(shown,shown+25);
+        shown += items.length;
+        hits.append(rows(items.map(([id,sid,title]) => rowLink(title,path+'/'+encode(sid)+'/'+encode(id),index.get(sid)?.title))));
+        if (shown<matches.length) {
+          const next = button('更多结果',()=>{next.remove();more();});
+          hits.append(next);
+        }
+      }
+      if (matches.length) more();
+    } catch(e) { hits.textContent = e.message; }
+  }
+  const actions = await chapterActions(ctx, node);
+  const search = el('input', { type: 'search', placeholder: '搜索本层标题或术语', 'aria-label': '搜索教材目录' });
+  const list = el('div');
+  let page = 0;
+  function draw() {
+    const text = search.value.trim().toLocaleLowerCase();
+    const nodes = children.filter(x => x.title.toLocaleLowerCase().includes(text));
+    const matching = entries.filter(x => `${x.title} ${x.search}`.toLocaleLowerCase().includes(text));
+    const pageSize = 30;
+    const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+    page = Math.max(0, Math.min(page, pages - 1));
+    const directory = nodes.map(n => rowLink(n.kind === 'chapter' ? `第 ${n.order} 章　${n.title}` : n.title,
+      `${path}/${encode(n.id)}`, n.printed_start != null ? `教材 ${n.printed_start} 页` : ''));
+    const items = matching.slice(page * pageSize, (page + 1) * pageSize).map(k =>
+      rowLink(k.title, `${path}/${encode(node.id)}/${encode(k.id)}`, kindNames[k.kind]));
+    const pager = el('div', { class: 'actions pager' },
+      el('button', { class: 'button', type: 'button', disabled: page === 0, onclick: () => { page--; draw(); } }, '上一页'),
+      `${page + 1} / ${pages}`,
+      el('button', { class: 'button', type: 'button', disabled: page + 1 >= pages, onclick: () => { page++; draw(); } }, '下一页'));
+    list.replaceChildren(directory.length ? section(node.kind === 'book' ? '章节目录' : '小节目录', rows(directory)) : '',
+      items.length ? section(`教材内容 · ${matching.length} 项`, rows(items), pages > 1 ? pager : '') : '',
+      !directory.length && !items.length ? message(text ? '没有匹配的教材资料。' : '本节可展示内容待补全。') : '');
+  }
+  search.addEventListener('input', () => { page = 0; draw(); });
+  draw();
+  return el('div', {}, crumbs(...navigation),
+    heading(node.kind === 'book' ? bookNames[domain] : node.title,
+      node.kind === 'book' ? `第八版 · V${version.replace('-draft', '')}${domain === 'macro' ? ' 草稿' : ' 候选'}` :
+        [node.printed_start != null ? `教材 ${node.printed_start} 页起` : null,
+          node.body_status !== 'processed' ? '覆盖待补全' : '已收录教材摘要'].filter(Boolean).join(' · '), actions),
+    node.kind === 'book' && el('form',{class:'book-search',onsubmit:searchBook},fullSearch,el('button',{class:'button primary'},'检索全书'),hits),
+    entries.length > 0 && link('连续阅读本节',readPath,{read:0},'button primary'),
+    (children.length || entries.length) && el('div', { class: 'filters' }, search), list);
+}
