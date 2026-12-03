@@ -28,8 +28,9 @@ const scrollPositions = new Map();
 let sequence = 0;
 let renderedHash = '';
 let installed;
-let registration;
-let registrationError;
+const serviceWorkers = navigator.serviceWorker;
+const shellRegistration = serviceWorkers?.register('./sw.js', { scope: './' })
+  .then(() => ({}), error => ({ error }));
 const catalogCache = new Map();
 
 if (['/repair', '/repair.html'].includes(location.pathname)) {
@@ -59,10 +60,10 @@ window.addEventListener('ryan-install',async event=>{
     groupRows.get(group).textContent=group+' · '+mib(checked)+' / '+mib(groupBytes)+(checked===groupBytes?' · 已校验':'');
   }
   if(done){
-    const workers=await navigator.serviceWorker?.getRegistration?.();
-    const shellOk=await cachedShell(workers?.active);
-    progressTitle.textContent=shellOk?'应用与学习资料已校验。':'学习资料已校验，应用程序仍需完成本机校验。';
-    if(shellOk)installation.hidden=true;
+    progressTitle.textContent='学习资料已校验，正在检查离线网页…';
+    const shell = await checkOfflineShell();
+    if (shell.ready) installation.hidden = true;
+    else progressTitle.textContent=shell.message;
   }
 });
 let lastCheck = 0;
@@ -84,10 +85,27 @@ function setTheme(value) {
 }
 
 setTheme(readTheme());
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js', { scope: './' }).then(result => { registration = result; }, error => {
-    registrationError = error;
+async function checkOfflineShell(repair = false) {
+  if (!shellRegistration) return { message: '此浏览器无法保存离线网页。' };
+  const controller = await new Promise(resolve => {
+    const finish = value => {
+      clearTimeout(timer);
+      serviceWorkers.removeEventListener('controllerchange', onControllerChange);
+      resolve(value);
+    };
+    const onControllerChange = () => {
+      if (serviceWorkers.controller) finish({ worker: serviceWorkers.controller });
+    };
+    const timer = setTimeout(() => finish({}), 30000);
+    serviceWorkers.addEventListener('controllerchange', onControllerChange);
+    onControllerChange();
+    shellRegistration.then(({ error }) => { if (error) finish({ error }); });
   });
+  if (controller.error) return { message: '离线页面暂不可用。' + controller.error.message };
+  if (!controller.worker) return { message: '离线网页仍在准备中。请保持应用打开，稍后再次检查。' };
+  if (await cachedShell(controller.worker, repair)) return { ready: true };
+  return { message: localPackage ? '离线网页校验失败。请启动本机安装程序后修复。' :
+    '离线网页校验失败。请联网重新打开应用后重试。' };
 }
 
 function cachedShell(worker, repair = false) {
@@ -138,12 +156,15 @@ async function settings() {
     update.disabled = true;
     try {
       const count = await offlineStatus();
-      const workers = registration || await navigator.serviceWorker?.getRegistration?.();
-      offline.textContent = count && await cachedShell(workers?.active) ?
-        '完整离线学习已就绪。三科、双教材、答案与图形均已校验。' :
-        registrationError ? '离线页面暂不可用。' + registrationError.message :
-          (localPackage ? '资源或应用文件未通过完整性检查。请启动本机安装程序后修复。' :
-            (publicWorkspace?'资源或应用文件未通过完整性检查。请重新选择已授权的资源文件。':'资源或应用文件未通过完整性检查。请联网修复后再次检查。'));
+      if (!count) {
+        offline.textContent = localPackage ? '学习资料校验失败。请启动本机安装程序后修复。' :
+          (publicWorkspace ? '学习资料校验失败。请重新选择已授权的资源文件。' : '学习资料校验失败。请联网修复后再次检查。');
+        return;
+      }
+      offline.textContent = '正在检查离线网页…';
+      const shell = await checkOfflineShell();
+      offline.textContent = shell.ready ? '完整离线学习已就绪。三科、双教材、答案与图形均已校验。' : shell.message;
+      if (shell.ready) installation.hidden = true;
     } catch (error) {
       offline.textContent = '无法检查离线状态。' + error.message;
     } finally {
@@ -234,10 +255,9 @@ async function settings() {
     !publicWorkspace && section('离线学习', el('div', { class: 'settings-card' }, update, button('检查更新或修复资料', async () => {
         try {
           await refreshResources(true);
-          const workers = registration || await navigator.serviceWorker?.getRegistration?.();
-          if (!await cachedShell(workers?.active, true)) throw new Error(localPackage ? '应用文件修复未完成。请启动本机安装程序后重新打开。' :
-            '应用文件修复未完成。请联网重新打开应用后重试。');
-          offline.textContent = '离线资料和应用文件已修复并通过校验。';
+          const shell = await checkOfflineShell(true);
+          offline.textContent = shell.ready ? '离线资料和应用文件已修复并通过校验。' : shell.message;
+          if (shell.ready) installation.hidden = true;
         } catch(e) { offline.textContent = e.message; }
       }), offline)),
     section('外观', el('div', { class: 'settings-card' }, el('label', { class: 'theme-field' }, '主题', theme))));
