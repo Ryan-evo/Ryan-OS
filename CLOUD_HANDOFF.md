@@ -1,10 +1,10 @@
 # Ryan-OS 云端接续
 
-GitHub 私有仓库为 Ryan-evo/Ryan-OS，默认分支为 main。已验证网站源码基线为 0b7aa319f3b7ca1caa85e848c719acff517ea513。原有 ChatGPT Sites 项目继续提供网站服务。
+GitHub 私有仓库为 Ryan-evo/Ryan-OS，默认分支为 main。已验证网页程序主提交为 b7c77c2a4fbe85951db073e65bb834a4182e39a6，自动发布工作流提交为 ae85965a771bf87265120f94109c6a771dfbe997。原有 ChatGPT Sites 项目继续提供网站服务。
 
 ## 构建与发布
 
-在仓库根目录依次运行 `python3 ryan-v4/deploy/hydrate-katex.py`、`python3 ryan-v4/scripts/build.py --public --out dist`。开发预览可运行 `python3 -m http.server --directory dist 8080`。公式库仅在构建时从官方包获取，通过校验后随成品打包。GitHub Actions 第 47112439689 次运行已构建并上传 Pages 产物，发布任务按工作流条件跳过。确认仓库的 Pages 发布来源为 GitHub Actions 后，手动运行 “Build Ryan-OS public site”，再用工作流提供的页面地址验收。维持仓库私有及现有计费设置。
+在仓库根目录依次运行 `python3 ryan-v4/deploy/hydrate-katex.py`、`python3 ryan-v4/scripts/build.py --public --out dist`。开发预览可运行 `python3 -m http.server --directory dist 8080`。公式库仅在构建时从官方包获取，通过校验后随成品打包。main 更新后，工作流自动构建、校验并尝试发布。第 47115514196 次运行通过构建、安全边界检查和产物上传，发布前读取 Pages 配置返回 Not Found。预期网址实测为 404。仓库维持私有及现有计费设置。仓库所有者应先在 Settings → Pages 确认现有方案可用，并把 Source 设为 GitHub Actions，再重新运行该工作流，随后用工作流提供的网址验收。
 
 验证 Pages 时检查根页面、深层路由刷新、本地公式、资源安装入口、Service Worker 和断网启动。应使用构建生成的公开程序目录发布。若构建失败，先修复工作流，再发布，并保留最后一个可用版本。程序更新后验证 V4 学习记录保留。
 
