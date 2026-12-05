@@ -1,7 +1,7 @@
 import {entryCompleted,entryQuantity,entryTitle} from './task-rules.mjs';
 import {questionEditPage} from './question-edit.mjs';
 import {legacyExamPage} from './legacy-exams.mjs';
-import {publicHistory,publicHome,publicPractice} from './public-study.mjs';
+import {publicHistory,publicHome,publicMathDirectory,publicPractice} from './public-study.mjs';
 import {roundPage,pastPapersPage} from './math-extras.mjs';
 import {searchPage} from './search.mjs';
 import {attemptPage,progressPage} from './progress.mjs';
@@ -178,7 +178,7 @@ async function settings() {
     try {
       if (publicWorkspace && !installed && !cloudResources) {
         const shell = await checkOfflineShell();
-        offline.textContent = shell.ready ? '三科公开练习已可离线使用。' : shell.message;
+        offline.textContent = shell.ready ? '高数知识点目录和三科公开练习已可离线使用。' : shell.message;
         return;
       }
       const count = await offlineStatus();
@@ -376,6 +376,7 @@ function getCatalog(active, module) {
 
 async function page(ctx, path, query) {
   const [route, a, b, c] = path;
+  if (publicWorkspace && route==='math-directory')return publicMathDirectory();
   if (publicWorkspace && route==='demo' && ['math','econ','english'].includes(a))return publicPractice(ctx,a);
   if (publicWorkspace && !ctx.active){
     if (!route) return publicHome(ctx);

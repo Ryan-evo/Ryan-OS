@@ -3,6 +3,7 @@ import {recordEvent} from './storage.mjs';
 import {companionCard} from './companion.mjs';
 
 import {topics} from './public-questions.mjs';
+import {stages} from './public-math-directory.mjs';
 
 export function publicHome(ctx){
   const icons={math:'∫',econ:'¥',english:'Aa'};
@@ -15,9 +16,19 @@ export function publicHome(ctx){
     el('div',{class:'day-grid'},el('section',{class:'day-panel'},el('h2',{},'我的学习'),rows([
       rowLink('安排学习','/plan'),rowLink('学习记录','/history'),rowLink('学习备份','/settings'),
     ])),companionCard(ctx.events,undefined,true)),
-    section('公开离线练习',el('p',{class:'muted'},'三科原创练习随本站加载。首次联网缓存后可离线作答。'),
+    section('公开离线资料',el('p',{class:'muted'},'高数知识点目录和三科原创练习随本站加载。首次联网缓存后可离线浏览和作答。'),
+      link('高数知识点目录','/math-directory',{},'button'),
       link('查看离线状态','/settings',{},'button')));
 
+}
+
+export function publicMathDirectory(){
+  return el('div',{class:'subject-hub math-hub'},link('返回首页','/'),
+    heading('高数知识点目录','6 个阶段 · 11 章 · 108 个叶级考点',link('公开练习','/demo/math',{},'button')),
+    section('学习阶段',stages.map(stage=>el('details',{class:'book-shelf'},el('summary',{},stage.title),
+      stage.chapters.map(chapter=>el('details',{class:'book-shelf'},el('summary',{},chapter.title),
+        el('ul',{},chapter.topics.map(topic=>el('li',{},topic.title,
+          topic.children && el('ul',{},topic.children.map(child=>el('li',{},child))))))))))));
 }
 
 export function publicHistory(ctx){
@@ -53,6 +64,7 @@ export function publicPractice(ctx,sectionId){
     }catch(error){note.textContent=error.message;}
     finally{submit.disabled=false;}
   },'button primary');
-  return el('div',{},link('返回首页','/'),heading(t.title,t.name+' · 原创练习'),
+  return el('div',{},link('返回首页','/'),heading(t.title,t.name+' · 原创练习',
+    sectionId==='math' && link('高数知识点目录','/math-directory',{},'button')),
     el('article',{class:'study-card'},t.passage && el('p',{lang:'en'},t.passage),textMath(t.question),fields,submit,note,out));
 }
