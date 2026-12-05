@@ -5,6 +5,8 @@ const hashPattern = /^[a-f0-9]{64}$/;
 const publicWorkspace = document.documentElement.dataset.public === 'true';
 export const publicOnline = !personalSync && publicWorkspace && document.documentElement.dataset.publicResources === 'true';
 export const cloudResources = personalSync || publicOnline;
+const quickPublicBlocks = new Set(publicOnline ?
+  JSON.parse(document.documentElement.dataset.publicBank || 'null')?.quickBlocks ?? [] : []);
 const cloudManifest = personalSync ? 'personal-active' : 'public-active';
 const studyFormat = publicWorkspace ? 'ryan-os-v4-public-learning' : 'ryan-os-v4-learning';
 // A valid settings record keeps V4's existing database readable by previous releases.
@@ -108,10 +110,10 @@ async function getSite(path) {
   return response;
 }
 
-async function getCloud(path, cache = 'no-store') {
+async function getCloud(path, cache = 'no-store', timeoutMs = 20000) {
   if (personalSync) return readPersonalResource(path);
   const response = await fetch(new URL('./study-resources/' + path, import.meta.url), {
-    credentials: 'omit', cache, redirect: 'error', signal: AbortSignal.timeout(20000),
+    credentials: 'omit', cache, redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
   });
   check(response.ok, '暂时无法访问公开学习资料，请稍后重试。');
   return response;
@@ -471,6 +473,16 @@ async function fetchBlob(active, pointer, prompt, allowRepair = true) {
   const publicCloud = publicOnline && active.resourceSource === 'cloud';
   const keepPrompt = prompt && (online || publicCloud);
   let file = cachedSegment(part.sha256);
+  if (!file && online && quickPublicBlocks.has(digest)) {
+    try {
+      const response = await getCloud('quick/' + digest + '.bin', 'force-cache', 8000);
+      const bytes = await response.arrayBuffer();
+      check(bytes.byteLength === length && await sha(bytes) === digest, '快捷资源摘要不符。');
+      return bytes;
+    } catch {
+      // Missing/stale CDN edge, corruption, or an older static host: canonical path.
+    }
+  }
   if (!file && online) file = await readPublicPart(part, true);
   if (!file) {
     const db = await resources();

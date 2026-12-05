@@ -329,6 +329,10 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
   const card = el('article', { class: 'study-card', id: `q-${row.id}`, tabindex: '-1' });
   const validation = el('p', { class: 'muted form-status', role: 'status' });
   const answer = el('div', { class: 'answer-slot' });
+  const saveStatus = el('p', { class: 'muted form-status', role: 'status' });
+  let pending;
+  const retry = button('重试获取解析', () => { if (pending) void reveal(pending.mode, pending.value); });
+  retry.hidden = true;
   const choices = prompt.options?.length;
   const field = choices ? radioOptions({ ...prompt, multiple: row.question_type === 'multiple_choice' },
     row.id, priorSubmission) :
@@ -336,8 +340,8 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
       priorSubmission);
   const submit = el('button', { type: 'submit', class: 'button primary' }, '提交答案');
   const view = button('查看答案', () => reveal('view'));
-  const actions = el('div', { class: 'actions' }, row.submit && submit, view, previous, next, back);
-  const form = el('form', {}, row.submit && field, validation, actions);
+  const actions = el('div', { class: 'actions' }, row.submit && submit, view, retry, previous, next, back);
+  const form = el('form', {}, row.submit && field, validation, saveStatus, actions);
   const requiredIds = prompt.images?.filter(id => id.includes(':crop:')) || [];
   const introImages = prompt.figureRequired ? (requiredIds.length ? requiredIds : prompt.images) : [];
   const availableSources = prompt.images?.filter(id => !introImages.includes(id));
@@ -352,36 +356,58 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
   function saveDraft() {
     const value = fieldValue();
     if (value === lastDraft) return;
+    if (!busy && pending?.mode === 'submit') {
+      pending = undefined;
+      delete form.dataset.pendingAnswer;
+      retry.hidden = true;
+      saveStatus.textContent = '';
+    }
     lastDraft = value;
     draftWrites = draftWrites.then(()=>recordEvent('draft',row.id,value,route)).then(()=>{
       if (!busy && value===lastDraft) validation.textContent='草稿已保存。';
-    }).catch(error=>{ validation.textContent='草稿保存失败。'+error.message; });
+    }).catch(error=>{ if (!busy) validation.textContent='草稿保存失败。'+error.message; });
   }
   field.addEventListener('input',saveDraft);
   field.addEventListener('change',saveDraft);
   async function reveal(mode, value = '') {
     if (busy) return;
     busy = true;
+    pending = {mode, value};
+    form.dataset.pendingAnswer = 'true';
     submit.disabled = true;
     view.disabled = true;
+    retry.hidden = true;
+    const controls = choices ? [...field.querySelectorAll('input')] : [field];
+    const locked = controls.filter(control => !control.disabled);
+    for (const control of locked) control.disabled = true;
+    validation.dataset.outcome = '';
+    validation.textContent = '正在获取解析…';
+    saveStatus.textContent = mode === 'submit' ? '本次提交尚未保存。' : '';
     try {
       const item = await readResource(ctx.active, 'answer', row.id);
       const result = mode === 'submit' ? score(item, value) : undefined;
-      if (mode === 'submit') await draftWrites;
-      let attempt;
-      if (mode === 'view' || mode === 'submit') {
-        const type = mode === 'submit' && explicitView ? 'submit-assisted' : mode;
-        attempt = await savePracticeResult(recordEvent(type, row.id, value, route, item?.revision,
-          item?.gradeBasis === 'reference' ? undefined : result));
-        if (attempt) ctx.events.push(attempt);
-      }
+      const assisted = explicitView;
       if (mode === 'view') explicitView = true;
-      validation.textContent = mode === 'submit' ? (item?.gradeBasis === 'reference' ? (result === 'correct' ? '与参考答案一致' : '与参考答案不同') : gradeMessage(result)) +
-        (explicitView ? ' 本次为查看参考后提交。' : '') :
-        mode === 'view' && attempt ? '已记录为查看答案。' : '';
-      if (!attempt && ['view','submit'].includes(mode)) validation.textContent += ' 本机存储空间不足，本次结果未保存。';
-      validation.dataset.outcome=mode==='submit' && item?.gradeBasis!=='reference' && result ? result : '';
-      answer.replaceChildren(mode === 'submit' ? el('p',{},'你的答案 · '+value) : '',reference(ctx, item, prompt.options));
+      validation.textContent = mode === 'submit' ?
+        (item?.gradeBasis === 'reference' ? (result === 'correct' ? '与参考答案一致' : '与参考答案不同') :
+          result ? gradeMessage(result) : '请对照参考答案。') +
+        (assisted ? ' 本次为查看参考后提交。' : '') : '已显示参考答案。';
+      validation.dataset.outcome = mode === 'submit' && item?.gradeBasis !== 'reference' && result ? result : '';
+      answer.replaceChildren(mode === 'submit' ? el('p', {}, '你的答案 · '+value) : '', reference(ctx, item, prompt.options));
+      pending = undefined;
+      let attempt;
+      saveStatus.textContent = '正在保存本次记录…';
+      try {
+        if (mode === 'submit') await draftWrites;
+        const type = mode === 'submit' && assisted ? 'submit-assisted' : mode;
+        attempt = await recordEvent(type, row.id, value, route, item?.revision,
+          item?.gradeBasis === 'reference' ? undefined : result);
+        if (attempt) ctx.events.push(attempt);
+        saveStatus.textContent = mode === 'submit' ? '本次作答已保存。' : '已记录为查看答案。';
+      } catch (error) {
+        saveStatus.textContent = error.name === 'QuotaExceededError' ? '本机存储空间不足，本次结果未保存。' :
+          '本次结果未保存。请检查浏览器存储。';
+      }
       if (mode === 'submit' && attempt && item?.text && (row.module === 'economics_definition' || !choices)) {
         answer.append(manualReview(ctx,attempt));
         const selfStatus = el('p', { role: 'status', class: 'muted' });
@@ -392,9 +418,15 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
           })), selfStatus));
       }
     } catch (err) {
-      validation.textContent = '读取或保存失败。' + err.message + ' 请重试。';
+      validation.textContent = pending ? '暂时无法获取解析。' + err.message : '暂时无法显示完整解析。';
+      if (pending) {
+        if (mode === 'submit') saveStatus.textContent = '作答仍在输入框，本次提交尚未保存。';
+        retry.hidden = false;
+      }
     } finally {
       busy = false;
+      if (!pending) delete form.dataset.pendingAnswer;
+      for (const control of locked) control.disabled = false;
       submit.disabled = false;
       view.disabled = false;
     }

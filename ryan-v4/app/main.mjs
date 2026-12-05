@@ -401,7 +401,8 @@ async function settings() {
       personalSync && (!hasPersonalSession() || !installed) && personalLogin(),
       installed && el('p',{class:'muted'},'高等数学 '+installed.counts.modules.math+' · 经济学 '+(installed.counts.modules.economics_choice+installed.counts.modules.economics_definition)+' · 英语 '+(installed.counts.modules.word_bank+installed.counts.modules.careful_reading)+' 道题'),
       el('ul',{},
-        el('li',{},'网站版本 '+(document.documentElement.dataset.version || '未记录')),
+        el('li',{},'网站版本 '+(document.documentElement.dataset.release || '未记录')),
+        el('li',{},'构建编号 '+(document.documentElement.dataset.version || '未记录')),
         el('li',{},'题库版本 '+(installed?.version || '未安装')),
         resources && el('li',{},'本地资源数据 '+mib(resources.bytes)),
         resources && cloudResources && el('li',{},'云端资源 '+(resources.cloudBytes == null?'尚未获取大小':mib(resources.cloudBytes))),
@@ -606,7 +607,13 @@ document.querySelector('.skip').addEventListener('click', event => {
   main.focus();
 });
 window.addEventListener('hashchange', navigate);
-window.addEventListener('online', () => { lastCheck = 0; navigate(); });
+window.addEventListener('online', () => {
+  lastCheck = 0;
+  // Preserve the in-page retry and the original answer when a phone reconnects.
+  if (publicOnline && main.dataset.route === location.hash && main.querySelector('form[data-pending-answer]')) {
+    checkForUpdate();
+  } else navigate();
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 window.addEventListener('pageshow', event => { if (event.persisted) navigate(); });
 navigate();

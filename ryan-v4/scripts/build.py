@@ -14,6 +14,11 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'app'
+APP_RELEASE = 'v1.2'
+# Keep this allowlist narrow. Each file is an exact block from the approved
+# public bundle, not a separate or reclassified question bank.
+QUICK_START_KEYS = ('catalog:math', 'directory:math', 'classification:math',
+                    'prompt:ZY:ZY2027-M1-A-00-006', 'answer:ZY:ZY2027-M1-A-00-006')
 FILES = ['index.html', 'manifest.webmanifest', 'study.css', 'main.mjs', 'ui.mjs', 'storage.mjs',
          'review-state.mjs', 'review-page.mjs','progress.mjs','search.mjs','math-extras.mjs','legacy-exams.mjs','question-edit.mjs','browser-release.mjs','public-study.mjs', 'public-questions.mjs', 'public-math-directory.mjs', 'companion.mjs', 'planning.mjs', 'reward-dates.mjs', 'dogs/corgi.webp', 'dogs/samoyed.webp', 'dogs/retriever.webp', 'dogs/dachshund.webp', 'courses.mjs', 'sessions.mjs', 'practice.mjs', 'vendor/katex/LICENSE', 'vendor/katex/katex.mjs', 'vendor/katex/katex.min.css']
 
@@ -94,7 +99,21 @@ def public_resource_files(directory):
                                     for kind, key, value in json.loads(read_block(legacy)))
     summary = {'counts': manifest['counts'], 'legacyExams': bool(has_legacy_exams),
                'size': descriptor['size'], 'chunks': descriptor['chunks']}
-    return files, (f"entry-{descriptor['manifest'][3]}.json", manifest_bytes), summary
+    inline = {f"entry-{descriptor['manifest'][3]}.json": manifest_bytes}
+    for name in QUICK_START_KEYS:
+        directory = manifest['routes'].get(sha(name.encode())[:2])
+        if not directory:
+            continue
+        directory_bytes = read_block(directory)
+        pointer = json.loads(directory_bytes).get(name)
+        if pointer:
+            inline[f'quick/{directory[3]}.bin'] = directory_bytes
+            inline[f'quick/{pointer[3]}.bin'] = read_block(pointer)
+    quick = {name: data for name, data in inline.items() if name.startswith('quick/')}
+    if sum(map(len, quick.values())) > 5 * 1024 * 1024 // 2:
+        raise SystemExit('Quick-start derivatives would exceed their 2.5 MiB budget.')
+    summary['quickBlocks'] = [Path(name).stem for name in quick]
+    return files, inline, summary
 
 
 def build(out, hosted=False, local=False, public=False, public_resources=None, personal_project='', personal_key=''):
@@ -107,7 +126,7 @@ def build(out, hosted=False, local=False, public=False, public_resources=None, p
                      not re.fullmatch(r'https://[a-z0-9]{20}\.supabase\.co', personal_project) or
                      not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+', personal_key)):
         raise SystemExit('Personal sync needs a Supabase project URL and a browser publishable key only.')
-    resources, entry, bank_summary = public_resource_files(public_resources) if public_resources else ({}, None, None)
+    resources, public_blocks, bank_summary = public_resource_files(public_resources) if public_resources else ({}, {}, None)
     css = (SOURCE / 'vendor/katex/katex.min.css').read_text()
     fonts = sorted(set(re.findall(r'url\((fonts/[\w.-]+)\)', css)))
     filenames = FILES + ['personal-sync.mjs'] + [f'vendor/katex/{f}' for f in fonts]
@@ -155,6 +174,8 @@ def build(out, hosted=False, local=False, public=False, public_resources=None, p
         from legacy_exams import copy_legacy_exams
         filenames.extend(copy_legacy_exams(ROOT.parent, out))
     template = (SOURCE / 'sw.template.js').read_text()
+    index = out / 'index.html'
+    index.write_text(index.read_text().replace('<html lang="zh-CN"', f'<html lang="zh-CN" data-release="{APP_RELEASE}"', 1))
     hashes = {name: sha((out / name).read_bytes()) for name in filenames}
     app_version = sha(json.dumps(hashes, sort_keys=True).encode() + template.encode())[:12]
     index = out / 'index.html'
@@ -173,23 +194,22 @@ def build(out, hosted=False, local=False, public=False, public_resources=None, p
     (out / '.nojekyll').touch()
     resource_names = [f'study-resources/{name}' for name in resources]
     total_bytes = sum((out / name).stat().st_size for name in filenames + ['sw.js'])
-    total_bytes += sum(path.stat().st_size for path in resources.values())
+    total_bytes += sum(path.stat().st_size for path in resources.values()) + sum(map(len, public_blocks.values()))
     if total_bytes > 1_000_000_000:
         raise SystemExit('Published files would exceed the GitHub Pages 1 GB limit.')
     for name, path in zip(resource_names, resources.values()):
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
-    if entry:
-        name, data = entry
+    for name, data in public_blocks.items():
         target = out / 'study-resources' / name
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         resource_names.append(f'study-resources/{name}')
-        total_bytes += len(data)
     output_files = sorted(str(p.relative_to(out)) for p in out.rglob('*') if p.is_file())
     assert set(output_files) == set(filenames + resource_names) | {'sw.js', '.nojekyll'}
     print(json.dumps({'shell_version': version, 'files': len(output_files), 'bytes':
-                      total_bytes, 'resource_bytes': sum(path.stat().st_size for path in resources.values()) + (len(entry[1]) if entry else 0)}, indent=2))
+                      total_bytes, 'resource_bytes': sum(path.stat().st_size for path in resources.values()) + sum(map(len, public_blocks.values()))}, indent=2))
 
 
 if __name__ == '__main__':

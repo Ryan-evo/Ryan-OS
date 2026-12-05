@@ -235,9 +235,11 @@ def online_checks(browser, old, new):
         context, page = page_for(browser)
         page.goto(url)
         state['break_part'] = True
+        context.route('**/quick/*.bin', lambda route: route.abort('internetdisconnected'))
         page.get_by_role('link', name='快速开始').click()
         expect(page.get_by_text('下载摘要不符', exact=False)).to_be_visible()
         state['break_part'] = False
+        context.unroute('**/quick/*.bin')
         page.get_by_role('button', name='重试', exact=True).click()
         page.get_by_role('link', name='开始自练').click()
         expect(page.get_by_role('button', name='提交答案', exact=True)).to_be_enabled()
@@ -263,9 +265,11 @@ def online_checks(browser, old, new):
         context, page = page_for(browser)
         page.goto(url)
         context.route('**/parts/*.bin', lambda route: route.abort('internetdisconnected'))
+        context.route('**/quick/*.bin', lambda route: route.abort('internetdisconnected'))
         page.get_by_role('link', name='快速开始').click()
         expect(page.get_by_role('heading', name='学习工作区暂不可用')).to_be_visible()
         context.unroute('**/parts/*.bin')
+        context.unroute('**/quick/*.bin')
         page.get_by_role('button', name='重试', exact=True).click()
         expect(page.get_by_role('link', name='开始自练')).to_be_visible()
         context.close()
@@ -348,6 +352,7 @@ def check_cold_offline(browser, context, page, url, event_id):
     page.goto(url + UNVISITED)
     expect(page.get_by_role('button', name='提交答案', exact=True)).to_be_enabled()
     submit(page, '离线测试作答')
+    expect(page.get_by_text('本次作答已保存。', exact=True)).to_be_visible()
     page.reload()
     expect(page.get_by_role('button', name='提交答案', exact=True)).to_be_enabled()
     saved = page.evaluate("""async () => {
@@ -396,6 +401,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('baseline', type=Path)
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--v11', type=Path, help='compare against and migrate the v1.1 public deployment')
     parser.add_argument('--webkit-smoke', action='store_true', help='also run both mounts in Playwright WebKit')
     args = parser.parse_args()
     for name in ('baseline', 'candidate'):
@@ -407,6 +413,9 @@ def main():
         with playwright.chromium.launch(channel='chromium') as browser:
             online_checks(browser, args.baseline, args.candidate)
             offline_checks(browser, args.baseline, args.candidate)
+            if args.v11:
+                from importlib import import_module
+                import_module('test-v12-quick-start').check(browser, args.v11.resolve(), args.candidate)
         if args.webkit_smoke:
             with playwright.webkit.launch() as browser:
                 webkit_smoke(browser, args.candidate)
