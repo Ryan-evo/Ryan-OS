@@ -1,0 +1,24 @@
+name: Withdraw superseded exam artifact
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/withdraw-old-artifact.yml]
+
+permissions:
+  actions: write
+
+jobs:
+  withdraw:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove the superseded Pages build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          artifact="repos/$GH_REPO/actions/artifacts/15932076531"
+          gh api "$artifact" --jq '[.name, .workflow_run.id, .workflow_run.head_sha] | @tsv' |
+            awk -F '\t' '$1 == "github-pages" && $2 == "47518646934" && $3 == "b5a406594348c0ef67b0f28fae89b07bf7419d9b" { found=1 } END { exit !found }'
+          gh api --method DELETE "$artifact"
