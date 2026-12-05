@@ -1,0 +1,64 @@
+name: Stage verified Cloudflare bank 4.5
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency:
+  group: stage-cloudflare-bank-v45
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'Ryan-evo/Ryan-OS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cloudflare-bank-v45
+      - name: Restore and verify approved shards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess, os
+          root = pathlib.Path('ryan-v4/deploy/cloudflare-bank-v45')
+          descriptor = (root / 'install.json').read_bytes()
+          assert hashlib.sha256(descriptor).hexdigest() == 'b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6'
+          expected = json.loads(descriptor)['chunks']
+          api = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases/'
+          release = json.loads(subprocess.check_output(['gh', 'api', api + '470399720']))
+          assert release['draft'] and release['name'] == 'Ryan-OS 4.5 个人题库备份'
+          assets = {a['name']: a for a in release['assets'] if a['state'] == 'uploaded'}
+          total = hashlib.sha256()
+          assert len(expected) == 16
+          for chunk in expected:
+              digest = chunk['sha256']
+              name = digest + '.bin'
+              asset = assets[name]
+              assert asset['size'] == chunk['size'] and asset['digest'] == 'sha256:' + digest
+              target = root / 'parts' / name
+              with target.open('wb') as out:
+                  subprocess.run(['gh', 'api', api + 'assets/' + str(asset['id']), '-H', 'Accept: application/octet-stream'], stdout=out, check=True)
+              data = target.read_bytes()
+              assert len(data) == chunk['size'] and hashlib.sha256(data).hexdigest() == digest
+              total.update(data)
+          assert total.hexdigest() == 'b1de21f4cae4d6421ecec62fbcfb656194088a03aa9eedf0d5f3f6b92e474f69'
+          PY
+      - name: Verify the Cloudflare public build
+        run: |
+          python3 ryan-v4/deploy/hydrate-katex.py
+          python3 ryan-v4/scripts/build.py --public --public-resources ryan-v4/deploy/cloudflare-bank-v45 --out /tmp/ryan-cf-verified
+          test -f /tmp/ryan-cf-verified/index.html
+          test -f /tmp/ryan-cf-verified/sw.js
+          test -f /tmp/ryan-cf-verified/study-resources/install.json
+          test ! -e /tmp/ryan-cf-verified/private
+          test ! -e /tmp/ryan-cf-verified/legacy-exams
+          grep -q 'data-public-resources="true"' /tmp/ryan-cf-verified/index.html
+      - name: Save verified shards to the private staging branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- ryan-v4/deploy/cloudflare-bank-v45/parts/*.bin
+          if ! git diff --cached --quiet; then
+            git commit -m '[Skip CI] [skip ci] stage verified Cloudflare 4.5 bank shards'
+            git push origin HEAD:refs/heads/cloudflare-bank-v45
+          fi
