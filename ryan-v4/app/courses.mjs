@@ -15,6 +15,11 @@ function mathList(title, items, descriptor, path) {
     rowLink(x.title, `${path}/${encode(x.id)}`, descriptor(x), `${formatNumber(x.count)} 题`))));
 }
 
+function leafCount(topics) {
+  const parents = new Set(topics.map(topic => topic.parent_id));
+  return topics.filter(topic => !parents.has(topic.id)).length;
+}
+
 export function withMathScopes(catalog, stages) {
   const locations = new Map();
   for (const stage of stages) for (const chapter of stage.chapters) {
@@ -54,7 +59,8 @@ export async function mathCourse(ctx, id) {
     const chapterCount = stages.reduce((count, s) => count + s.chapters.length, 0);
     const search = el('input', { type: 'search', placeholder: '搜索知识点', 'aria-label': '搜索数学知识点' });
     const found = el('div', { hidden: true });
-    const directory = mathList('学习阶段', withCounts(stages), s => `${s.chapters.length} 章 · ${s.topic_count} 个知识点`, '/math');
+    const directory = mathList('学习阶段', withCounts(stages), s =>
+      `${s.chapters.length} 章 · ${leafCount(s.chapters.flatMap(c => c.topics))} 个叶级考点`, '/math');
     search.addEventListener('input', () => {
       const needle = search.value.trim().toLocaleLowerCase();
       found.hidden = !needle;
@@ -76,7 +82,7 @@ export async function mathCourse(ctx, id) {
         rows([...grouped].map(([chapter,count]) => rowLink(chapter,'/questions/math','',count+' 题',
           { scope:'sourcebook:'+JSON.stringify([source,chapter]), title:chapter }))));
     });
-    return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${topics.length} 个知识点`,
+    return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${leafCount(topics)} 个叶级考点`,
       el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
         link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'),
         document.documentElement.dataset.local==='true' && link('考研原卷','/legacy-exams',{},'button'))),
@@ -111,7 +117,7 @@ export async function mathCourse(ctx, id) {
         section('本章练习', rows(chapterQuestions.map(q => rowLink(textMath(q.title, 'span'),
           '/practice/math/question/' + encode(q.id), q.source, undefined, { scope: chapter.id })), '本章暂无已归类的题目。')),
         mathList('知识点', withCounts(chapter.topics), () => '', '/math')) :
-        mathList('章节', withCounts(stage.chapters), c => `${c.topics.length} 个知识点`, '/math'));
+        mathList('章节', withCounts(stage.chapters), c => `${leafCount(c.topics)} 个叶级考点`, '/math'));
 }
 
 export async function economicsCourse(ctx) {

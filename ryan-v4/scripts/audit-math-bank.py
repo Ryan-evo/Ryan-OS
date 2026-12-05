@@ -38,11 +38,19 @@ def check_graph(graph):
         child_count = 0
         for chapter in stage['chapters']:
             chapter_clauses = unique(chapter['source_clauses'], 'id')
+            chapter_topics = unique(chapter['topics'], 'id')
             require(chapter['parent_id'] == stage['id'], f'Invalid chapter parent: {chapter["id"]}')
             require({topic['source_clause_id'] for topic in chapter['topics']} == set(chapter_clauses),
                     f'Uncovered or invalid source clause: {chapter["id"]}')
             for topic in chapter['topics']:
-                require(topic['parent_id'] == chapter['id'], f'Invalid topic parent: {topic["id"]}')
+                parent = topic['parent_id']
+                visited = {topic['id']}
+                while parent != chapter['id']:
+                    require(parent in chapter_topics and parent not in visited, f'Invalid topic parent: {topic["id"]}')
+                    visited.add(parent)
+                    ancestor = chapter_topics[parent]
+                    require(ancestor['source_clause_id'] == topic['source_clause_id'], f'Mismatched parent clause: {topic["id"]}')
+                    parent = ancestor['parent_id']
                 require(topic['source_text'] == chapter_clauses[topic['source_clause_id']]['text'],
                         f'Source clause text mismatch: {topic["id"]}')
             require(chapter['topic_count'] == len(chapter['topics']), f'Invalid topic count: {chapter["id"]}')
@@ -87,10 +95,10 @@ def check_decisions(ledger, bank_sha, question_ids, topics):
     return decisions
 
 
-def inventory(bank, index, bank_sha, index_sha, ledger):
+def inventory(bank, index, bank_sha, index_sha, ledger, graph):
     modules = bank['module_data']
-    graph = modules['math_graph']
     topics, graph_metrics = check_graph(graph)
+    parents = {topic['parent_id'] for topic in topics.values()}
     core = modules['core']
     question_rows = {key: row for key, row in unique(core['questions'], 'id').items() if row['subject'] == '高等数学'}
     index_rows = unique([row for row in index['records'] if row['module'] == 'math'], 'global_id')
@@ -138,7 +146,8 @@ def inventory(bank, index, bank_sha, index_sha, ledger):
     require(len(pending) == len(question_rows) - sum(d['status'] != 'needs_review' for d in decisions.values()),
             'Queue totals mismatch')
     return {'bank_sha256': bank_sha, 'index_sha256': index_sha, 'bank_version': bank['version'],
-            'graph_transcription': graph['source'], 'graph': graph_metrics, 'sources': sources,
+            'graph_transcription': graph['source'], 'graph': graph_metrics,
+            'leaf_topic_count': len(topics.keys() - parents), 'sources': sources,
             'historical_index_scope': index_scope, 'semantic_review_scope': review_scope,
             'primary_topic_counts': primary_counts, 'auxiliary_topic_counts': auxiliary_counts,
             'reviewed_parts_by_scope': reviewed_parts, 'pending_ids': pending}
@@ -161,13 +170,15 @@ def main():
     parser.add_argument('--bank', type=Path, required=True)
     parser.add_argument('--index', type=Path, required=True)
     parser.add_argument('--ledger', type=Path)
+    parser.add_argument('--graph', type=Path, help='Validate a refined private graph using stable topic IDs')
     parser.add_argument('--report', type=Path, required=True, help='New local file for private output')
     args = parser.parse_args()
     require(not args.report.exists(), 'Choose a new report path')
     bank, bank_sha = read(args.bank)
     index, index_sha = read(args.index)
+    graph = read(args.graph)[0] if args.graph else bank['module_data']['math_graph']
     ledger = read(args.ledger)[0] if args.ledger else {'bank_sha256': bank_sha, 'decisions': []}
-    save_report(args.report, inventory(bank, index, bank_sha, index_sha, ledger))
+    save_report(args.report, inventory(bank, index, bank_sha, index_sha, ledger, graph))
 
 
 if __name__ == '__main__':
