@@ -1,0 +1,7 @@
+{
+  "descriptor_sha256": "b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6",
+  "rights_reference": "Ryan-OS repository owner statement in AGENTS.md (2026-12-05); owner authorized the full version 4.5 question bank for public Cloudflare Pages deployment on 2026-12-05. This records owner approval, not independent verification by the deployer.",
+  "bundle": "4.5-math",
+  "target": "ryan-os.pages.dev",
+  "scope": "4.5 question bank and associated study passages; no account data or credentials"
+}
