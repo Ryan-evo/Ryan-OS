@@ -275,9 +275,10 @@ export async function activeResources() {
   const local = await get(db, 'manifest', 'active');
   if (local?.complete) return local;
   if (!publicWorkspace) return refreshResources();
+  if (!cloudResources) return null;
   const downloaded = await get(db, 'manifest', cloudManifest);
   if (downloaded?.complete) return downloaded;
-  if (!cloudResources || !navigator.onLine) return null;
+  if (!navigator.onLine) return null;
   return refreshResources(false).catch(() => null);
 }
 
@@ -353,7 +354,8 @@ export async function* searchPrompts(active, ids) {
 
 export async function offlineStatus() {
   const db = await resources();
-  const active = await get(db, 'manifest', 'active') || await get(db, 'manifest', cloudManifest);
+  const active = await get(db, 'manifest', 'active') ||
+    (cloudResources && await get(db, 'manifest', cloudManifest));
   if (!active?.complete) return false;
   for (const part of active.chunks) if (!await verifiedPart(db, part)) return false;
   return active.checkedAt;

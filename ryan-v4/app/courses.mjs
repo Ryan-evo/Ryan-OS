@@ -4,7 +4,7 @@ import { button, crumbs, definition, el, formula, heading, kindNames, link, mess
 
 const encode = encodeURIComponent;
 const formatNumber = value => value.toLocaleString('zh-CN');
-const mathBanks = { ZY: '张宇 1000 题', LL: '李林 880 题', PE: '上海插班生历年真题', HUALI: '华理插班生模拟题库' };
+const mathBanks = { ZY: '张宇 1000 题', LL: '李林 880 题', PE: '上海插班生历年真题', HUALI: '华东理工大学插班生真题' };
 
 function start(module, scope, title) {
   return link('开始自练', `/questions/${module}`, { scope, title }, 'button primary');
@@ -62,7 +62,6 @@ export function withMathScopes(catalog, stages, classification) {
 }
 
 export async function mathCourse(ctx, id) {
-  const publicMock = ctx.active?.publicMathSimulation;
   const stages = await readResource(ctx.active, 'directory', 'math');
   const books = await ctx.catalog('math');
   const catalog = books.filter(q => q.kind === 'question' && q.state === 'candidate');
@@ -110,12 +109,12 @@ export async function mathCourse(ctx, id) {
     });
     const archived = books.filter(row => row.mathClassificationStatus === 'out_of_scope').length;
     const held = books.filter(row => row.mathClassificationStatus === 'in_scope' && row.state === 'pending').length;
-    return el('div',{class:'subject-hub math-hub'},heading(publicMock ? mathBanks.HUALI : '高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${leafCount(topics)} 个叶级考点`,
-      el('div', { class: 'head-actions' }, start('math'), !publicMock && link('公式卡', '/formulas', {}, 'button'),
-        !publicMock && link('二轮清单','/round',{},'button'),!publicMock && link('历年真题','/past-papers',{},'button'),
+    return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${leafCount(topics)} 个叶级考点`,
+      el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
+        link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'),
         document.documentElement.dataset.local==='true' && link('考研原卷','/legacy-exams',{},'button'))),
       el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
-        section(publicMock ? '按章节练习' : '按原书学习',shelves,archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
+        section('按原书学习',shelves,archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
           '/questions/math',{scope:'outside-syllabus',title:'超纲归档'}),
         held > 0 && link(`质量待核 · ${formatNumber(held)} 题`,
           '/questions/math',{scope:'quality-hold',title:'质量待核',archive:'1'}))));

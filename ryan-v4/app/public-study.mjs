@@ -8,22 +8,16 @@ import {stages} from './public-math-directory.mjs';
 export function publicHome(ctx){
   const icons={math:'∫',econ:'¥',english:'Aa'};
   const colors={math:'math',econ:'econ',english:'english'};
-  const mockCount=ctx.active?.publicMathSimulation && ctx.active.counts.modules.math;
   return el('div',{class:'home desk-home'},
     el('header',{class:'desk-header'},el('div',{},el('h1',{},'Ryan-OS'),el('p',{class:'desk-intro'},'华理插班生备考工作区'))),
     section('三科学习中心',el('div',{class:'subject-grid'},Object.entries(topics).map(([id,t])=>
       link([el('span',{class:'subject-symbol','aria-hidden':'true'},icons[id]),
-        el('div',{class:'subject-copy'},el('h3',{},t.title),
-          el('p',{},id==='math' && mockCount ? '华理插班生模拟题库 · '+mockCount+' 道' : t.name))],'/'+id,{},'subject-card '+colors[id])))),
+        el('div',{class:'subject-copy'},el('h3',{},t.title),el('p',{},t.name))],'/'+id,{},'subject-card '+colors[id])))),
     el('div',{class:'day-grid'},el('section',{class:'day-panel'},el('h2',{},'我的学习'),rows([
       rowLink('安排学习','/plan'),rowLink('学习记录','/history'),rowLink('学习备份','/settings'),
     ])),companionCard(ctx.events,undefined,true)),
-    section('公开离线资料',el('p',{class:'muted'},mockCount
-      ? '首次联网完成校验后，可离线使用模拟题库、题图及解析。'
-      : '高数知识点目录和三科原创练习随本站加载。首次联网缓存后可离线浏览和作答。'),
+    section('公开离线资料',el('p',{class:'muted'},'高数知识点目录和三科原创练习随本站加载。首次联网缓存后可离线浏览和作答。'),
       link('高数知识点目录','/math-directory',{},'button'),
-      mockCount && link('高数原创练习','/demo/math',{},'button'),
-      mockCount && link('公开练习记录','/demo-history',{},'button'),
       link('查看离线状态','/settings',{},'button')));
 
 }
