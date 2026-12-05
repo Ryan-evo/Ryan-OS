@@ -176,6 +176,11 @@ if __name__ == '__main__':
     parser.add_argument('--public', action='store_true')
     parser.add_argument('--public-resources', type=Path, help='Approved static shard release directory')
     args = parser.parse_args()
-    build(args.out, public=args.public, public_resources=args.public_resources,
+    public_resources = args.public_resources
+    cloudflare_bundle = ROOT / 'deploy' / 'cloudflare-bank-v45'
+    if (public_resources is None and args.public and os.environ.get('CF_PAGES') == '1'
+            and os.environ.get('CF_PAGES_BRANCH') == 'main' and cloudflare_bundle.is_dir()):
+        public_resources = cloudflare_bundle
+    build(args.out, public=args.public, public_resources=public_resources,
           personal_project=os.environ.get('RYAN_PERSONAL_PROJECT_URL', ''),
           personal_key=os.environ.get('RYAN_PERSONAL_PUBLISHABLE_KEY', ''))
