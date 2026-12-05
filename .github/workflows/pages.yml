@@ -1,7 +1,17 @@
-name: Publish Ryan-OS CLASSIC
+name: Publish Ryan-OS Pages
+run-name: Publish Ryan-OS Pages (${{ inputs.release }})
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Reviewed website snapshot to publish
+        required: true
+        type: choice
+        default: on-demand
+        options:
+          - on-demand
+          - classic
 
 permissions:
   contents: read
@@ -12,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 412c8204f176bf194dc39f8bcab33c3538c0e93f
+          ref: ${{ inputs.release == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -22,7 +32,7 @@ jobs:
           python-version: '3.12'
       - name: Install the verified public KaTeX dependency
         run: python3 ryan-v4/deploy/hydrate-katex.py
-      - name: Build the fixed CLASSIC snapshot
+      - name: Build the selected reviewed snapshot
         run: python3 ryan-v4/scripts/build.py --public --public-resources ryan-v4/deploy/cloudflare-bank-v45 --out dist
       - name: Verify public shell and exact resource bytes
         run: |
