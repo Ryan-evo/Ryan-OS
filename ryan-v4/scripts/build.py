@@ -2,6 +2,7 @@
 """Build the static, data-free application shell from a fixed source allowlist."""
 import argparse
 import hashlib
+from html import escape
 import json
 import os
 import re
@@ -70,17 +71,30 @@ def public_resource_files(directory):
         total += size
     if descriptor['size'] != total:
         raise SystemExit('Public resource size does not match the descriptor.')
-    manifest_index, offset, size, digest = descriptor['manifest']
-    if (not 0 <= manifest_index < len(chunks) or not 0 <= offset or not 0 < size <= 2 * 1024 * 1024 or
-            offset + size > chunks[manifest_index]['size']):
-        raise SystemExit('Public resource manifest pointer is invalid.')
-    with files[f"parts/{chunks[manifest_index]['sha256']}.bin"].open('rb') as part:
-        part.seek(offset)
-        manifest_bytes = part.read(size)
+    def read_block(pointer):
+        index, offset, size, digest = pointer[:4]
+        if (not 0 <= index < len(chunks) or not 0 <= offset or not 0 < size <= 2 * 1024 * 1024 or
+                offset + size > chunks[index]['size']):
+            raise SystemExit('Public resource pointer is invalid.')
+        with files[f"parts/{chunks[index]['sha256']}.bin"].open('rb') as part:
+            part.seek(offset)
+            data = part.read(size)
+        if sha(data) != digest:
+            raise SystemExit('Public resource block checksum mismatch.')
+        return data
+
+    manifest_bytes = read_block(descriptor['manifest'])
     manifest = json.loads(manifest_bytes)
-    if sha(manifest_bytes) != digest or manifest['hash'] != descriptor['hash'] or manifest['format'] != 'ryan-study-shards-v1':
-        raise SystemExit('Public resource manifest checksum or format mismatch.')
-    return files
+    if manifest['hash'] != descriptor['hash'] or manifest['format'] != 'ryan-study-shards-v1':
+        raise SystemExit('Public resource manifest format mismatch.')
+    legacy_name = 'legacy-exam:index'
+    directory = manifest['routes'].get(sha(legacy_name.encode())[:2])
+    legacy = json.loads(read_block(directory)).get(legacy_name) if directory else None
+    has_legacy_exams = legacy and any(kind == 'legacy-exam' and key == 'index' and value
+                                    for kind, key, value in json.loads(read_block(legacy)))
+    summary = {'counts': manifest['counts'], 'legacyExams': bool(has_legacy_exams),
+               'size': descriptor['size'], 'chunks': descriptor['chunks']}
+    return files, (f"entry-{descriptor['manifest'][3]}.json", manifest_bytes), summary
 
 
 def build(out, hosted=False, local=False, public=False, public_resources=None, personal_project='', personal_key=''):
@@ -93,7 +107,7 @@ def build(out, hosted=False, local=False, public=False, public_resources=None, p
                      not re.fullmatch(r'https://[a-z0-9]{20}\.supabase\.co', personal_project) or
                      not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+', personal_key)):
         raise SystemExit('Personal sync needs a Supabase project URL and a browser publishable key only.')
-    resources = public_resource_files(public_resources) if public_resources else {}
+    resources, entry, bank_summary = public_resource_files(public_resources) if public_resources else ({}, None, None)
     css = (SOURCE / 'vendor/katex/katex.min.css').read_text()
     fonts = sorted(set(re.findall(r'url\((fonts/[\w.-]+)\)', css)))
     filenames = FILES + ['personal-sync.mjs'] + [f'vendor/katex/{f}' for f in fonts]
@@ -129,7 +143,9 @@ def build(out, hosted=False, local=False, public=False, public_resources=None, p
             index.write_text(index.read_text().replace('data-public="true"', f'data-public="true" {attrs}')
                              .replace("connect-src 'none'", f"connect-src {personal_project}"))
         if resources:
-            index.write_text(index.read_text().replace('data-public="true"', 'data-public="true" data-public-resources="true"')
+            summary = escape(json.dumps(bank_summary, separators=(',', ':')), quote=True)
+            attrs = f'data-public="true" data-public-resources="true" data-public-bank="{summary}"'
+            index.write_text(index.read_text().replace('data-public="true"', attrs)
                              .replace("connect-src 'none'", "connect-src 'self'"))
     for size in (192, 512):
         name = f'icon-{size}.png'
@@ -164,10 +180,16 @@ def build(out, hosted=False, local=False, public=False, public_resources=None, p
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
+    if entry:
+        name, data = entry
+        target = out / 'study-resources' / name
+        target.write_bytes(data)
+        resource_names.append(f'study-resources/{name}')
+        total_bytes += len(data)
     output_files = sorted(str(p.relative_to(out)) for p in out.rglob('*') if p.is_file())
     assert set(output_files) == set(filenames + resource_names) | {'sw.js', '.nojekyll'}
     print(json.dumps({'shell_version': version, 'files': len(output_files), 'bytes':
-                      total_bytes, 'resource_bytes': sum(path.stat().st_size for path in resources.values())}, indent=2))
+                      total_bytes, 'resource_bytes': sum(path.stat().st_size for path in resources.values()) + (len(entry[1]) if entry else 0)}, indent=2))
 
 
 if __name__ == '__main__':

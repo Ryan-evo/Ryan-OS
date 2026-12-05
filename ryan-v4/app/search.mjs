@@ -86,7 +86,7 @@ export async function searchPage(ctx,query){
     const metadata=new Map(pool.map(({row,phrases})=>[row.id,{row,phrases}]));
     const remaining=new Set(matches.map(row=>row.id));
     const fullText=pool.map(({row})=>row.id).filter(id=>!remaining.has(id));
-    status.textContent='正在检索本机题干…';
+    status.textContent='正在检索题干…';
     try{
       const extra=[];
       for await (const block of searchPrompts(ctx.active,fullText)){
@@ -99,7 +99,10 @@ export async function searchPage(ctx,query){
       }
       if(serial===generation)draw([...matches,...extra]);
     }catch(error){
-      if(serial===generation)status.textContent='显示目录匹配 '+matches.length+' 道。题干检索未完成。'+error.message;
+      if(serial===generation) {
+        status.textContent='显示目录匹配 '+matches.length+' 道。题干检索未完成。'+error.message;
+        status.append(' ', button('重试题干检索',run));
+      }
     }
   }
   form.onsubmit=event=>{event.preventDefault();run();};

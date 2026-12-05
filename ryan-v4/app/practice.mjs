@@ -1,5 +1,5 @@
 import {editQuestionLink} from './question-edit.mjs';
-import { readResource, recordEvent, recordEvents } from './storage.mjs';
+import { publicOnline, readResource, recordEvent, recordEvents } from './storage.mjs';
 import { button, crumbs, definition, distinctQuestionTasks, el, formula, heading, href, images, link, message, modules,
   questionLabel, rowLink, rows, section, subjectPath, textMath, values } from './ui.mjs';
 
@@ -184,6 +184,14 @@ function adjacent(catalog, module, query, key) {
     next:position>=0?list.slice(position+1).find(canSee):null};
 }
 
+async function savePracticeResult(write) {
+  try {
+    return await write;
+  } catch (error) {
+    if (!publicOnline || error.name !== 'QuotaExceededError') throw error;
+  }
+}
+
 export async function renderPractice(ctx, module, kind, id, query) {
   if (query.get('retry')==='1') {
     ctx = {...ctx, events:[]};
@@ -363,16 +371,18 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
       let attempt;
       if (mode === 'view' || mode === 'submit') {
         const type = mode === 'submit' && explicitView ? 'submit-assisted' : mode;
-        attempt = await recordEvent(type, row.id, value, route, item?.revision, item?.gradeBasis === 'reference' ? undefined : result);
-        ctx.events.push(attempt);
+        attempt = await savePracticeResult(recordEvent(type, row.id, value, route, item?.revision,
+          item?.gradeBasis === 'reference' ? undefined : result));
+        if (attempt) ctx.events.push(attempt);
       }
       if (mode === 'view') explicitView = true;
       validation.textContent = mode === 'submit' ? (item?.gradeBasis === 'reference' ? (result === 'correct' ? '与参考答案一致' : '与参考答案不同') : gradeMessage(result)) +
         (explicitView ? ' 本次为查看参考后提交。' : '') :
-        mode === 'view' ? '已记录为查看答案。' : '';
+        mode === 'view' && attempt ? '已记录为查看答案。' : '';
+      if (!attempt && ['view','submit'].includes(mode)) validation.textContent += ' 本机存储空间不足，本次结果未保存。';
       validation.dataset.outcome=mode==='submit' && item?.gradeBasis!=='reference' && result ? result : '';
       answer.replaceChildren(mode === 'submit' ? el('p',{},'你的答案 · '+value) : '',reference(ctx, item, prompt.options));
-      if (mode === 'submit' && item?.text && (row.module === 'economics_definition' || !choices)) {
+      if (mode === 'submit' && attempt && item?.text && (row.module === 'economics_definition' || !choices)) {
         answer.append(manualReview(ctx,attempt));
         const selfStatus = el('p', { role: 'status', class: 'muted' });
         answer.append(el('div', { class: 'actions' },
@@ -382,7 +392,7 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
           })), selfStatus));
       }
     } catch (err) {
-      validation.textContent = '读取或保存失败。' + err.message;
+      validation.textContent = '读取或保存失败。' + err.message + ' 请重试。';
     } finally {
       busy = false;
       submit.disabled = false;
@@ -531,12 +541,13 @@ async function fillPassage(ctx, meta, passage, questions, article, focus) {
       await saving;
       const submitted = mode === 'submit' || mode === 'all';
       const refs = await Promise.all(toShow.map(q => readResource(ctx.active, 'answer', q.id)));
+      let saved = true;
       if (!isDraft) {
-        await recordEvents(toShow.map((q, i) => ({
+        saved = Boolean(await savePracticeResult(recordEvents(toShow.map((q, i) => ({
           type: submitted ? viewed.has(q.id) ? 'submit-assisted' : 'submit' : 'view',
           target: q.id, value: submitted ? assigned.get(q.number) : '', route, revision: refs[i]?.revision,
           result: submitted ? score(refs[i], assigned.get(q.number)) : undefined,
-        })));
+        })))));
         if (!submitted) for (const q of toShow) viewed.add(q.id);
       }
       for (const [i, q] of toShow.entries()) {
@@ -546,7 +557,8 @@ async function fillPassage(ctx, meta, passage, questions, article, focus) {
           submitted && el('p', { class: 'small-title', role: 'status' }, gradeMessage(result)),
           reference(ctx, refs[i], passage.options)));
       }
-      feedback.textContent = mode === 'view' ? '已记录为查看答案。' : '答案已保存，可逐空查看判分与解析。';
+      feedback.textContent = !saved ? '本机存储空间不足，本次结果未保存。' :
+        mode === 'view' ? '已记录为查看答案。' : '答案已保存，可逐空查看判分与解析。';
     } catch (error) {
       feedback.textContent = '操作失败。' + error.message;
     } finally {

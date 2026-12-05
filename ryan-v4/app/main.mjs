@@ -14,7 +14,8 @@ import {planningPage,planningState} from './planning.mjs';
 import {companionCard,rewardsPage} from './companion.mjs';
 import {historyPage,training} from './sessions.mjs';
 import { activeResources, backupLearning, cloudResources, getEvents, refreshResources, importStudyResources, offlineStatus,
-  readResource, resourceOverview, recordEvent, previewBackup, restorePoint, rollbackLearning, restoreLearning } from './storage.mjs';
+  downloadPublicResources, onlineResources, pausePublicDownload, publicCachedBytes, publicDescriptor, publicDownloadState, publicOnline,
+  readResource, resourceOverview, resetOnlineResources, recordEvent, previewBackup, restorePoint, rollbackLearning, restoreLearning } from './storage.mjs';
 import { button, downloadJSON, el, heading, href, link, message, modules, releaseImages, rows, rowLink, section } from './ui.mjs';
 import { bookCourse, economicsCourse, englishCourse, mathCourse, withMathScopes } from './courses.mjs';
 import { formulaList, questionList, renderFormula, renderPractice } from './practice.mjs';
@@ -23,6 +24,7 @@ const main = document.getElementById('main');
 const notice = document.getElementById('notice');
 const localPackage = document.documentElement.dataset.local === 'true';
 const publicWorkspace = document.documentElement.dataset.public === 'true';
+const publicBankSummary = JSON.parse(document.documentElement.dataset.publicBank || 'null');
 const workspaceKey=publicWorkspace?'ryan-os-v4-public':'ryan-os-v4';
 const appKey = workspaceKey+'-appearance';
 const scrollPositions = new Map();
@@ -33,6 +35,7 @@ const serviceWorkers = navigator.serviceWorker;
 const shellRegistration = serviceWorkers?.register('./sw.js', { scope: './', updateViaCache: 'none' })
   .then(() => ({}), error => ({ error }));
 const catalogCache = new Map();
+let catalogHash;
 
   if (['/repair', '/repair.html'].includes(location.pathname)) {
   history.replaceState(history.state, '', '/' + location.hash);
@@ -75,7 +78,12 @@ function checkForUpdate() {
   lastCheck = Date.now();
   if (cloudResources && lastCheck - Date.parse(installed.checkedAt) < 3600000) return;
   cloudUpdateStatus = '正在检查更新';
-  refreshResources(false,true).then(next => {
+  const request = publicOnline ? publicDescriptor(true) : refreshResources(false,true);
+  request.then(next => {
+    if (publicOnline) {
+      cloudUpdateStatus = next.hash === installed?.hash ? '已是最新版本' : '有新版可下载';
+      return;
+    }
     cloudUpdateStatus = next.hash === installed?.hash ? '已是最新版本' : '新版本已准备就绪';
     if (installed && (!installed.complete || next.hash !== installed.hash)) navigate();
   }).catch(() => { cloudUpdateStatus = '检查更新未完成'; });
@@ -172,16 +180,96 @@ function personalLogin() {
   return form;
 }
 
+function publicDownloadControls(active) {
+  const status = el('p',{role:'status',class:'muted'});
+  const size = el('p',{class:'muted'},'正在读取离线下载大小…');
+  const result = el('p',{role:'status',class:'install-result'});
+  const check = button('检查离线就绪', () => inspect(true));
+  const pause = button('暂停下载', () => {
+    pausePublicDownload();
+    updateButtons();
+  });
+  const download = button('下载完整题库供离线使用', async () => {
+    const request = downloadPublicResources();
+    result.textContent = '';
+    updateButtons();
+    try {
+      if (await request) {
+        if (result.isConnected) await navigate();
+        return;
+      }
+      result.textContent = '已暂停。继续时会复用通过校验的分片。';
+    } catch (error) {
+      result.textContent = error.message + ' 可以继续在线做题，稍后重试下载。';
+    } finally {
+      updateButtons();
+    }
+    if (result.isConnected) inspect();
+  });
+  let availableSize = publicBankSummary?.size;
+  let cached = 0;
+  const partial = () => cached > 0 && (!active?.complete || cached < availableSize);
+
+  function updateButtons() {
+    const state = publicDownloadState();
+    download.disabled = state !== 'idle';
+    download.textContent = '下载完整题库供离线使用';
+    if (state === 'idle' && partial()) download.textContent = '继续下载完整题库';
+    pause.hidden = state === 'idle';
+    pause.disabled = state !== 'running';
+    pause.textContent = state === 'pausing' ? '正在暂停…' : '暂停下载';
+  }
+
+  let inspection = 0;
+  async function inspect(repair = false) {
+    const ticket = ++inspection;
+    let online = false;
+    let descriptor = publicBankSummary;
+    if (navigator.onLine) {
+      try {
+        if (repair) resetOnlineResources();
+        descriptor = await publicDescriptor();
+        await onlineResources();
+        online = true;
+      } catch {}
+    }
+    const cachedBytes = descriptor ? await publicCachedBytes(descriptor).catch(() => 0) : 0;
+    if (ticket !== inspection) return;
+    availableSize = descriptor?.size;
+    cached = cachedBytes;
+    const onlineStatus = online ? '可在线使用' : '暂时无法获取资源';
+    size.textContent = availableSize ? '完整题库约 ' + mib(availableSize) +
+      (partial() ? ' · 本机已缓存 ' + mib(cached) : '') : '暂时无法获取预计下载大小';
+    status.textContent = onlineStatus;
+    updateButtons();
+    if (partial()) status.textContent += ' · 已部分缓存';
+    if (!active?.complete) return;
+    status.textContent += ' · 正在检查离线就绪…';
+    try {
+      const verified = await offlineStatus();
+      const shell = verified && await checkOfflineShell(repair);
+      if (ticket !== inspection) return;
+      status.textContent = shell?.ready ? '完整离线就绪' : onlineStatus + ' · ' +
+        (shell?.message || '完整资源待修复，可重新下载。');
+    } catch (error) {
+      if (ticket === inspection) status.textContent = onlineStatus + ' · 无法检查离线状态。' + error.message;
+    }
+  }
+
+  updateButtons();
+  inspect();
+  return el('div',{},size,status,el('div',{class:'actions'},download,pause,check),result);
+}
+
 async function settings() {
   const offline = el('p',{class:'muted',role:'status'});
   const installResult=el('p',{role:'status',class:'install-result'});
-  async function updateCloud(force, redownload = false) {
-    if (redownload && !window.confirm('重新下载全部公开资源？这会使用网络流量。')) return;
+  async function updateCloud(force) {
     const previousHash = installed?.hash;
     const label = personalSync ? '个人' : '公开';
     installResult.textContent = '正在检查'+label+'学习资源…';
     try {
-      const next = await refreshResources(force,false,redownload);
+      const next = await refreshResources(force);
       cloudUpdateStatus = next.hash === previousHash ? '已是最新版本' : '新版本已准备就绪';
       lastCheck = Date.now();
       if (installed?.resourceSource !== 'file' && (!installed || installed.resourceSource === 'cloud')) await navigate();
@@ -297,7 +385,7 @@ async function settings() {
     finally { undo.disabled=false; }
   });
   undo.hidden=!await restorePoint();
-  const resources = publicWorkspace ? await resourceOverview() : null;
+  const resources = publicWorkspace && !publicOnline ? await resourceOverview() : null;
   const classification = installed?.mathClassification;
   return el('div', {}, heading('设置', '学习备份与外观'),
     section('本机保存',storageInfo,persist,installed?.verifiedGroups &&
@@ -307,26 +395,25 @@ async function settings() {
       el('p', {}, '把导出的 JSON 存到 iCloud Drive，再从另一台设备恢复。'),
       el('div', { class: 'actions' }, exportButton, backupInput.label, undo), backupStatus)),
     publicWorkspace && section('学习资源', el('div',{class:'settings-card'},
-      el('p',{},installed?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章。':
+      el('p',{},installed?.complete?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章。':
         personalSync?'登录一次后，本设备自动下载完整个人资料。':
-        cloudResources?'联网后自动安装公开资源。':'三科原创练习可以直接使用。私人备用包可在这里恢复。'),
+        publicOnline?'可直接在线做题。也可以下载完整题库供离线使用。':'三科原创练习可以直接使用。私人备用包可在这里恢复。'),
       personalSync && (!hasPersonalSession() || !installed) && personalLogin(),
       installed && el('p',{class:'muted'},'高等数学 '+installed.counts.modules.math+' · 经济学 '+(installed.counts.modules.economics_choice+installed.counts.modules.economics_definition)+' · 英语 '+(installed.counts.modules.word_bank+installed.counts.modules.careful_reading)+' 道题'),
       el('ul',{},
         el('li',{},'网站版本 '+(document.documentElement.dataset.version || '未记录')),
         el('li',{},'题库版本 '+(installed?.version || '未安装')),
-        el('li',{},'本地资源数据 '+mib(resources.bytes)),
-        cloudResources && el('li',{},'云端资源 '+(resources.cloudBytes == null?'尚未获取大小':mib(resources.cloudBytes))),
+        resources && el('li',{},'本地资源数据 '+mib(resources.bytes)),
+        resources && cloudResources && el('li',{},'云端资源 '+(resources.cloudBytes == null?'尚未获取大小':mib(resources.cloudBytes))),
         el('li',{},classification ? '已归入考纲 '+classification.inScope+' 道 · 已复核 '+classification.reviewed+' / '+classification.total+
           ' 道 · 已有题目的叶级考点 '+classification.coveredLeaves+' / '+classification.leaves : '精准分类进度待接入'),
         el('li',{},installed?.checkedAt ? '最近完整校验 '+new Date(installed.checkedAt).toLocaleString('zh-CN') : '离线资源尚未完整校验'),
-        cloudResources && el('li',{},cloudUpdateStatus || (navigator.onLine?'联网时自动检查更新':'离线，联网后检查更新'))),
-      el('div',{class:'actions'},!personalSync && browserInstall.label,cloudResources && (!personalSync || hasPersonalSession()) &&
+        cloudResources && el('li',{},cloudUpdateStatus || (navigator.onLine?'可在设置检查并下载新版':'离线，联网后检查更新'))),
+      publicOnline && publicDownloadControls(installed),
+      el('div',{class:'actions'},!personalSync && browserInstall.label,personalSync && hasPersonalSession() &&
         button('检查更新',()=>updateCloud(false)),
-        cloudResources && (!personalSync || hasPersonalSession()) &&
-        button(personalSync?'校验或修复个人资源':'校验或修复公开资源',()=>updateCloud(true)),
-        (installed || !cloudResources) && update,
-        cloudResources && !personalSync && button('重新下载公开资源',()=>updateCloud(true,true)),
+        personalSync && hasPersonalSession() && button('校验或修复个人资源',()=>updateCloud(true)),
+        !publicOnline && (installed || !cloudResources) && update,
         installed && link('打开学习中心','/',{},'button primary')),
       personalSync && el('details',{},el('summary',{},'从备用安装包恢复'),browserInstall.label),
       installResult,offline)),
@@ -348,11 +435,11 @@ function subjectCard(title, symbol, count, tagline, path, color) {
 }
 
 async function home(ctx) {
-  const counts=ctx.active?.counts;
+  const counts=ctx.active?.counts || publicBankSummary?.counts;
   const state=planningState(ctx.events),today=dateOf();
   const recent=ctx.events.filter(e=>['view','submit','submit-assisted','formula','resume','draft','session','photo'].includes(e.type))
     .sort((a,b)=>b.at.localeCompare(a.at))[0];
-  const resume=recent && counts ?
+  const resume=recent && (counts || publicOnline) ?
     el('a',{class:'button primary',href:recent.route},'继续上次学习') :
     link('快速开始','/questions/math',{},'button primary');
   const weekDate=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date());
@@ -383,8 +470,15 @@ async function home(ctx) {
     rowLink('专项训练与模拟考试','/training'),rowLink('错题回炉','/mistakes'),rowLink('高数二轮清单','/round'),
     rowLink('学习记录','/history'),localPackage && rowLink('个人题库','/question-edit'),
   ]));
+  const legacy = rowLink('考研原卷','/legacy-exams');
+  if (publicOnline) {
+    legacy.hidden = ctx.active ? true : !publicBankSummary?.legacyExams;
+    if (ctx.active) hasLegacyExams(ctx.active).then(found => { legacy.hidden = !found; }).catch(() => {});
+  } else {
+    legacy.hidden = !await hasLegacyExams(ctx.active);
+  }
   const resources=section('教材与真题',rows([
-    rowLink('经济学教材','/econ'),rowLink('上海插班生真题','/past-papers'),(await hasLegacyExams(ctx.active)) && rowLink('考研原卷','/legacy-exams'),
+    rowLink('经济学教材','/econ'),rowLink('上海插班生真题','/past-papers'),legacy,
     rowLink('公式记忆卡','/formulas'),rowLink('离线资料与备份','/settings',ctx.active?.complete?'学习资料已安装':'查看本机状态'),
   ]));
   return el('div',{class:'home desk-home'},hero,
@@ -396,6 +490,10 @@ async function home(ctx) {
 }
 
 function getCatalog(active, module) {
+  if (catalogHash !== active.hash) {
+    catalogCache.clear();
+    catalogHash = active.hash;
+  }
   const key = active.hash + ':' + module;
   if (!catalogCache.has(key)) catalogCache.set(key, readResource(active, 'catalog', module).then(async rows => {
     if (module !== 'math' || !rows?.length) return rows || [];
@@ -414,7 +512,7 @@ async function page(ctx, path, query) {
   const [route, a, b, c] = path;
   if (publicWorkspace && route==='math-directory')return publicMathDirectory();
   if (publicWorkspace && route==='demo' && ['math','econ','english'].includes(a))return publicPractice(ctx,a);
-  if (publicWorkspace && !ctx.active){
+  if (publicWorkspace && !publicOnline && !ctx.active){
     if (!route) return publicHome(ctx);
     if (route==='history')return publicHistory(ctx);
     if (['math','econ','english'].includes(route))return publicPractice(ctx,route);
@@ -468,9 +566,10 @@ async function navigate() {
   if (renderedHash && renderedHash !== hash) notice.hidden = true;
   main.setAttribute('aria-busy', 'true');
   try {
-    const active = await activeResources();
-    if (installed?.hash !== active?.hash) catalogCache.clear();
-    installed = active;
+    const useOnline = Boolean(path[0] && !['settings','demo','math-directory','rewards','dogs'].includes(path[0]));
+    const active = await activeResources(useOnline);
+    if (ticket !== sequence) return;
+    installed = active?.complete ? active : null;
     const ctx = { active, events: await getEvents(), catalog: module => active ? getCatalog(active, module) : Promise.resolve([]) };
     const result = await page(ctx, path, query);
     if (ticket !== sequence) return;
@@ -495,7 +594,8 @@ async function navigate() {
     console.error(error);
     if (ticket !== sequence) return;
     main.replaceChildren(heading('学习工作区暂不可用'), message(error.message || '请重试。', 'warn'),
-      button('重新加载', () => location.reload()));
+      publicOnline ? button('重试', () => { resetOnlineResources(); navigate(); }) :
+        button('重新加载', () => location.reload()));
   } finally {
     if (ticket === sequence) main.setAttribute('aria-busy', 'false');
   }

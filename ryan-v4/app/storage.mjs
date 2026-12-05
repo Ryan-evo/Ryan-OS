@@ -3,7 +3,8 @@ import {hasPersonalSession, personalSync, readPersonalResource} from './personal
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const hashPattern = /^[a-f0-9]{64}$/;
 const publicWorkspace = document.documentElement.dataset.public === 'true';
-export const cloudResources = personalSync || (publicWorkspace && document.documentElement.dataset.publicResources === 'true');
+export const publicOnline = !personalSync && publicWorkspace && document.documentElement.dataset.publicResources === 'true';
+export const cloudResources = personalSync || publicOnline;
 const cloudManifest = personalSync ? 'personal-active' : 'public-active';
 const studyFormat = publicWorkspace ? 'ryan-os-v4-public-learning' : 'ryan-os-v4-learning';
 // A valid settings record keeps V4's existing database readable by previous releases.
@@ -130,23 +131,78 @@ async function verifiedPart(db, part) {
     await sha(stored) === part.sha256 ? new Blob([stored]) : null;
 }
 
-async function install(force, file, redownload = false, fileDescriptor) {
-  const db = await resources();
-  const fromCloud = cloudResources && !file;
-  const activeKey = fromCloud ? cloudManifest : 'active';
-  const current = await get(db, 'manifest', activeKey);
-  const descriptor = file ? fileDescriptor :
-    await (await (fromCloud ? getCloud('install.json') : getSite('install'))).json();
+function validateDescriptor(descriptor) {
   check(hashPattern.test(descriptor.hash) && Array.isArray(descriptor.chunks) &&
     descriptor.chunks.length > 0 && descriptor.chunks.length <= 100 &&
     descriptor.chunks.every(p => hashPattern.test(p.sha256) && Number.isSafeInteger(p.size) &&
       p.size > 0 && p.size <= 8 * 1024 * 1024) &&
     descriptor.chunks.reduce((total,p) => total + p.size,0) === descriptor.size, '安装清单无效。');
+}
+
+let publicDescriptorRequest;
+let onlineManifestRequest;
+
+async function loadPublicDescriptor() {
+  const descriptor = await (await getCloud('install.json')).json();
+  validateDescriptor(descriptor);
+  checkPointer(descriptor, descriptor.manifest);
+  return descriptor;
+}
+
+export function publicDescriptor(fresh = false) {
+  if (fresh) return loadPublicDescriptor();
+  if (!publicDescriptorRequest) {
+    const request = loadPublicDescriptor().catch(error => {
+      if (publicDescriptorRequest === request) publicDescriptorRequest = undefined;
+      throw error;
+    });
+    publicDescriptorRequest = request;
+  }
+  return publicDescriptorRequest;
+}
+
+export function resetOnlineResources() {
+  publicDescriptorRequest = undefined;
+  onlineManifestRequest = undefined;
+}
+
+export function onlineResources() {
+  if (onlineManifestRequest) return onlineManifestRequest;
+  const request = (async () => {
+    const descriptor = await publicDescriptor();
+    const [, , length, digest] = descriptor.manifest;
+    const bytes = await (await getCloud('entry-' + digest + '.json')).arrayBuffer();
+    check(bytes.byteLength === length && await sha(bytes) === digest, '入口索引校验失败。');
+    const manifest = JSON.parse(utf8.decode(bytes));
+    check(manifest.hash === descriptor.hash && manifest.format === 'ryan-study-shards-v1', '资源版本不匹配。');
+    return {...manifest, chunks: descriptor.chunks, resourceSource: 'online'};
+  })().catch(error => {
+    if (onlineManifestRequest === request) resetOnlineResources();
+    throw error;
+  });
+  onlineManifestRequest = request;
+  return request;
+}
+
+async function install(force, file, redownload = false, fileDescriptor, download) {
+  const db = await resources();
+  const fromCloud = cloudResources && !file;
+  const activeKey = fromCloud ? cloudManifest : 'active';
+  const current = await get(db, 'manifest', activeKey);
+  const descriptor = file ? fileDescriptor : fromCloud && publicOnline ? await publicDescriptor(true) :
+    await (await (fromCloud ? getCloud('install.json') : getSite('install'))).json();
+  validateDescriptor(descriptor);
   if (!force && descriptor.hash === current?.hash && current.complete && current.verifiedGroups) return current;
   let loaded = 0;
   let downloaded = 0;
   const parts = [];
+  const paused = () => {
+    if (!download?.paused) return false;
+    progress('离线下载已暂停',{loaded,total:descriptor.size,downloaded,fromCloud,paused:true});
+    return true;
+  };
   for (const [index, part] of descriptor.chunks.entries()) {
+    if (paused()) return null;
     const step='资源分段 '+(index+1)+' / '+descriptor.chunks.length;
     const stats=()=>({loaded,total:descriptor.size,downloaded,fromCloud});
     progress('准备'+step,stats());
@@ -158,6 +214,10 @@ async function install(force, file, redownload = false, fileDescriptor) {
         if (file) {
           const offset=index*descriptor.chunkSize;
           data=await file.slice(offset,offset+part.size).arrayBuffer();
+        } else if (fromCloud && publicOnline) {
+          data=cachedSegment(part.sha256);
+          if (!(data instanceof ArrayBuffer) || data.byteLength !== part.size || await sha(data) !== part.sha256)
+            data=await downloadPart(part);
         } else if (fromCloud) {
           data=await (await getCloud('parts/'+part.sha256+'.bin')).arrayBuffer();
         } else {
@@ -171,11 +231,13 @@ async function install(force, file, redownload = false, fileDescriptor) {
       }
     } catch(error) {
       const reason=error.name==='QuotaExceededError'?'本机存储空间不足。释放空间后可继续已校验的分段。':error.message;
+      if (download) progress('离线下载未完成。' + step + ' · ' + reason, stats());
       throw new Error(step+' · '+reason);
     }
     parts.push(stored);
     loaded += stored.size;
   }
+  if (paused()) return null;
   async function inspect(pointer) {
     const [i, offset, size, digest] = pointer;
     check(parts[i] && offset >= 0 && size > 0 && offset + size <= parts[i].size, '分段指针越界。');
@@ -215,6 +277,7 @@ async function install(force, file, redownload = false, fileDescriptor) {
     const total=list.reduce((sum,p)=>sum+p[2],0);
     let checked=0,last=0;
     for(let i=0;i<list.length;i+=16){
+      if (paused()) return null;
       const chunk=list.slice(i,i+16);
       try { await Promise.all(chunk.map(inspect)); }
       catch(error) { throw new Error(group+'回读失败。'+error.message); }
@@ -226,6 +289,7 @@ async function install(force, file, redownload = false, fileDescriptor) {
     }
     verifiedGroups[group]=total;
   }
+  if (paused()) return null;
   const next={...manifest,chunks:descriptor.chunks,complete:true,checkedAt:new Date().toISOString(),verifiedGroups,
     resourceSource:fromCloud?'cloud':file?'file':'local'};
   await transaction(db, ['manifest'], 'readwrite', (tx,set,fail) => {
@@ -240,6 +304,7 @@ async function install(force, file, redownload = false, fileDescriptor) {
     };
   });
   segmentCache.clear();
+  promptSegmentCache.clear();
   progress('全部学习资料已写入并通过回读校验',{loaded,total:descriptor.size,downloaded,fromCloud,done:true});
   return next;
 }
@@ -272,68 +337,208 @@ export async function importStudyResources(file) {
   return navigator.locks ? navigator.locks.request('ryan-install',run) : run();
 }
 
-export async function activeResources() {
-  const db = await resources();
-  const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
-  if (personalSync && downloaded?.complete) return downloaded;
-  const local = await get(db, 'manifest', 'active');
-  if (local?.complete) return local;
+// The settings action is the only public path that writes resource data.
+let publicDownload;
+export function downloadPublicResources() {
+  check(publicOnline, '当前版本不提供公开题库下载。');
+  if (publicDownload) return publicDownload.promise;
+  const control = {paused: false};
+  const run = () => install(true, undefined, false, undefined, control);
+  control.promise = (navigator.locks ? navigator.locks.request('ryan-install', run) : run())
+    .catch(error => {
+      progress('离线下载未完成。' + error.message,{failed:true});
+      throw error;
+    })
+    .finally(() => { publicDownload = undefined; });
+  publicDownload = control;
+  return control.promise;
+}
+
+export function publicDownloadState() {
+  return publicDownload ? publicDownload.paused ? 'pausing' : 'running' : 'idle';
+}
+
+export function pausePublicDownload() {
+  if (publicDownload) publicDownload.paused = true;
+}
+
+export async function activeResources(allowOnline = true) {
+  const readInstalled = async () => {
+    const db = await resources();
+    const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
+    if (personalSync && downloaded?.complete) return downloaded;
+    const local = await get(db, 'manifest', 'active');
+    return local?.complete ? local : downloaded?.complete ? downloaded : null;
+  };
+  const installed = publicOnline ? await readInstalled().catch(() => null) : await readInstalled();
+  if (installed) return installed;
+  if (publicOnline) return allowOnline ? onlineResources() : null;
   if (!publicWorkspace) return refreshResources();
-  if (!cloudResources) return null;
-  if (downloaded?.complete) return downloaded;
-  if (!navigator.onLine || (personalSync && !hasPersonalSession())) return null;
+  if (!cloudResources || !navigator.onLine || !hasPersonalSession()) return null;
   return refreshResources(false).catch(() => null);
 }
 
 const segmentCache = new Map();
+const promptSegmentCache = new Map();
+const partRequests = new Map();
+const failedParts = new Set();
+const publicReads = new Map();
+const directoryCache = new Map();
+let directoryBytes = 0;
+const partQueue = [];
+let runningParts = 0;
 
-async function fetchBlob(active, pointer, allowRepair = true) {
+function cachedSegment(digest) {
+  return promptSegmentCache.get(digest) || segmentCache.get(digest);
+}
+
+function rememberSegment(digest, data, prompt = false) {
+  // Keep the three current prompt shards across directory and image lookups.
+  const keepPrompt = prompt || promptSegmentCache.has(digest);
+  const cache = keepPrompt ? promptSegmentCache : segmentCache;
+  if (keepPrompt) segmentCache.delete(digest);
+  cache.delete(digest);
+  cache.set(digest, data);
+  if (cache.size > (keepPrompt ? 3 : 2)) cache.delete(cache.keys().next().value);
+}
+
+function runPartQueue() {
+  while (runningParts < 2 && partQueue.length) {
+    const {part, resolve, reject} = partQueue.shift();
+    runningParts++;
+    (async () => {
+      try {
+        // A verified retry must bypass any corrupt response in the browser's HTTP cache.
+        const cache = failedParts.has(part.sha256) ? 'reload' : 'force-cache';
+        const data = await (await getCloud('parts/'+part.sha256+'.bin', cache)).arrayBuffer();
+        check(data.byteLength === part.size && await sha(data) === part.sha256, '下载摘要不符。');
+        failedParts.delete(part.sha256);
+        return data;
+      } catch (error) {
+        failedParts.add(part.sha256);
+        if (failedParts.size > 100) failedParts.delete(failedParts.values().next().value);
+        throw error;
+      }
+    })().then(resolve, reject).finally(() => {
+      runningParts--;
+      runPartQueue();
+    });
+  }
+}
+
+function downloadPart(part) {
+  if (!partRequests.has(part.sha256)) {
+    const request = new Promise((resolve, reject) => {
+      partQueue.push({part, resolve, reject});
+      runPartQueue();
+    }).finally(() => partRequests.delete(part.sha256));
+    partRequests.set(part.sha256, request);
+  }
+  return partRequests.get(part.sha256);
+}
+
+function readPublicPart(part, useStored) {
+  if (!publicReads.has(part.sha256)) {
+    const request = (async () => {
+      if (useStored) {
+        const data = await resources().then(db => get(db, 'blobs', 'part:'+part.sha256)).catch(() => null);
+        if (data instanceof ArrayBuffer && data.byteLength === part.size && await sha(data) === part.sha256) return data;
+      }
+      return downloadPart(part);
+    })().then(data => {
+      rememberSegment(part.sha256, data);
+      return data;
+    }).finally(() => publicReads.delete(part.sha256));
+    publicReads.set(part.sha256, request);
+  }
+  return publicReads.get(part.sha256);
+}
+
+function checkPointer(active, pointer) {
+  check(Array.isArray(pointer), '学习资料索引无效。');
   const [segment, offset, length, digest] = pointer;
+  const part = active.chunks[segment];
   check([segment, offset, length].every(Number.isSafeInteger) && segment >= 0 && offset >= 0 &&
-    length > 0 && length <= 2 * 1024 * 1024 && hashPattern.test(digest), '学习资料索引无效。');
-  const db = await resources();
-  check(active.complete,'本机尚未完成全量资源安装。');
-  const part=active.chunks[segment];
-  let file=segmentCache.get(part.sha256);
-  if (!file) file=await get(db,'blobs','part:'+part.sha256);
+    length > 0 && length <= 2 * 1024 * 1024 && part && offset + length <= part.size &&
+    hashPattern.test(digest), '学习资料索引无效。');
+  return part;
+}
+
+async function fetchBlob(active, pointer, prompt, allowRepair = true) {
+  const part = checkPointer(active, pointer);
+  const [, offset, length, digest] = pointer;
+  const online = active.resourceSource === 'online';
+  const publicCloud = publicOnline && active.resourceSource === 'cloud';
+  const keepPrompt = prompt && (online || publicCloud);
+  let file = cachedSegment(part.sha256);
+  if (!file && online) file = await readPublicPart(part, true);
+  if (!file) {
+    const db = await resources();
+    file = await get(db, 'blobs', 'part:'+part.sha256);
+  }
   if (file instanceof ArrayBuffer) {
-    const bytes=file.slice(offset,offset+length);
+    const bytes = file.slice(offset,offset+length);
     if (bytes.byteLength===length && await sha(bytes)===digest) {
-      if (!segmentCache.has(part.sha256) && segmentCache.size>=2) segmentCache.delete(segmentCache.keys().next().value);
-      segmentCache.set(part.sha256,file);
+      rememberSegment(part.sha256,file,keepPrompt);
       return bytes;
     }
   }
   segmentCache.delete(part.sha256);
-  if (allowRepair && (active.resourceSource === 'cloud' ? cloudResources && navigator.onLine :
+  promptSegmentCache.delete(part.sha256);
+  if (publicCloud && navigator.onLine) {
+    const data = await readPublicPart(part, false);
+    const bytes = data.slice(offset, offset+length);
+    check(bytes.byteLength === length && await sha(bytes) === digest, '索引或内容摘要不匹配。');
+    rememberSegment(part.sha256, data, keepPrompt);
+    return bytes;
+  }
+  if (allowRepair && !online && !publicCloud && (active.resourceSource === 'cloud' ? cloudResources && navigator.onLine :
       !publicWorkspace && (localPackage || navigator.onLine))) {
     const repaired=await refreshResources(true);
     check(repaired.hash===active.hash,'已安装新版资料，请重新打开当前页面。');
-    return fetchBlob(repaired,pointer,false);
+    return fetchBlob(repaired,pointer,prompt,false);
   }
-  throw new Error(publicWorkspace && active.resourceSource !== 'cloud'?'本机资料缺失或损坏。请在设置重新选择私人资源文件。':localPackage ? '本机资料缺失或损坏。请启动本机安装程序后重试。' :
-    '本机资料缺失或损坏。恢复网络后可自动修复。');
+  throw new Error(publicWorkspace && active.resourceSource !== 'cloud' && !online?'本机资料缺失或损坏。请在设置重新选择私人资源文件。':localPackage ? '本机资料缺失或损坏。请启动本机安装程序后重试。' :
+    '学习资料缺失或损坏。请检查网络后重试。');
 }
 
-function blob(active, pointer) {
+function blob(active, pointer, prompt = false) {
   if (!pointer) return undefined;
-  const key = active.hash + ':' + pointer[3];
+  const key = active.resourceSource + ':' + active.hash + ':' + pointer[3];
   if (!inflight.has(key)) {
-    inflight.set(key, fetchBlob(active, pointer).finally(() => inflight.delete(key)));
+    inflight.set(key, fetchBlob(active, pointer, prompt).finally(() => inflight.delete(key)));
   }
   return inflight.get(key);
+}
+
+async function readDirectory(active, pointer) {
+  if (!pointer) return undefined;
+  const publicBank = active.resourceSource === 'online' || (publicOnline && active.resourceSource === 'cloud');
+  const key = active.hash + ':' + pointer[3];
+  if (publicBank && directoryCache.has(key)) return directoryCache.get(key).index;
+  const index = JSON.parse(utf8.decode(await blob(active, pointer)));
+  if (publicBank && !directoryCache.has(key)) {
+    const size = pointer[2];
+    directoryCache.set(key, {size, index});
+    directoryBytes += size;
+    while (directoryBytes > 3 * 1024 * 1024) {
+      const oldest = directoryCache.keys().next().value;
+      directoryBytes -= directoryCache.get(oldest).size;
+      directoryCache.delete(oldest);
+    }
+  }
+  return index;
 }
 
 export async function readResource(active, kind, key) {
   if (!active || !key) return undefined;
   const name = kind + ':' + key;
   const bucket = (await sha(new TextEncoder().encode(name))).slice(0, 2);
-  const directory = await blob(active, active.routes[bucket]);
-  if (!directory) return undefined;
-  const index = JSON.parse(utf8.decode(directory));
+  const index = await readDirectory(active, active.routes[bucket]);
+  if (!index) return undefined;
   const pointer = Object.hasOwn(index, name) && index[name];
   if (!pointer) return undefined;
-  const bytes = await blob(active, pointer);
+  const bytes = await blob(active, pointer, kind === 'prompt' || kind === 'passage');
   return kind === 'image'
     ? new Blob([bytes], { type: pointer[4] })
     : JSON.parse(utf8.decode(bytes)).find(([type, id]) => type === kind && id === key)?.[2];
@@ -344,13 +549,13 @@ export async function* searchPrompts(active, ids) {
   const wanted = new Set(ids);
   const blocks = new Map();
   for (const directory of Object.values(active.routes).sort((a,b)=>a[0]-b[0]||a[1]-b[1])) {
-    const index = JSON.parse(utf8.decode(await blob(active,directory)));
+    const index = await readDirectory(active,directory);
     for (const [name,pointer] of Object.entries(index)) {
       if (name.startsWith('prompt:') && wanted.has(name.slice(7))) blocks.set(pointer[3],pointer);
     }
   }
   for (const pointer of [...blocks.values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1])) {
-    const records = JSON.parse(utf8.decode(await blob(active,pointer)));
+    const records = JSON.parse(utf8.decode(await blob(active,pointer,true)));
     yield records.filter(([kind,id])=>kind==='prompt' && wanted.has(id));
   }
 }
@@ -358,10 +563,20 @@ export async function* searchPrompts(active, ids) {
 export async function offlineStatus() {
   const db = await resources();
   const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
-  const active = (personalSync && downloaded) || await get(db, 'manifest', 'active') || downloaded;
+  const local = await get(db, 'manifest', 'active');
+  const active = personalSync && downloaded?.complete ? downloaded : local?.complete ? local : downloaded;
   if (!active?.complete) return false;
   for (const part of active.chunks) if (!await verifiedPart(db, part)) return false;
   return active.checkedAt;
+}
+
+export async function publicCachedBytes(descriptor) {
+  const db = await resources();
+  const keys = new Set(await transaction(db, ['blobs'], 'readonly', (tx, set) => {
+    const request = tx.objectStore('blobs').getAllKeys();
+    request.onsuccess = () => set(request.result);
+  }));
+  return descriptor.chunks.reduce((size, part) => size + (keys.has('part:' + part.sha256) ? part.size : 0), 0);
 }
 
 export async function resourceOverview() {

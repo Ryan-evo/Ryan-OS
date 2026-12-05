@@ -159,30 +159,39 @@ function enlargeImage(url, title) {
 }
 export function images(active, ids, lazy = false) {
   const list = el('div', { class: 'media' });
-  async function load() {
-    for (const id of ids || []) {
-      try {
-        const alias = await readResource(active, 'image-map', id);
-        const blob = await readResource(active, 'image', alias);
-        if (!blob || !list.isConnected) {
-          if (list.isConnected && !blob) throw new Error('Missing image');
-          continue;
-        }
-        const url = URL.createObjectURL(blob);
-        imageUrls.add(url);
-        const open=el('button',{type:'button',class:'figure-preview','aria-label':'放大原题资料图',
-          onclick:()=>enlargeImage(url,'原题资料图')});
-        open.append(el('img', { src: url, alt: '原题资料图', loading: 'lazy',
-          onerror: e => {
-            console.warn('题图解码失败', id);
-            open.replaceWith(message('题图读取失败。请在设置中检查离线资源。', 'warn'));
-          } }));
-        list.append(open);
-      } catch {
-        console.warn('题图读取失败', id);
-        list.append(message('题图读取失败。请在设置中检查离线资源。', 'warn'));
-      }
+  function failure(id) {
+    const warning = message('题图读取失败。', 'warn');
+    warning.append(' ', button('重试题图', () => loadImage(id, warning)));
+    return warning;
+  }
+  async function loadImage(id, placeholder) {
+    const retry = placeholder?.querySelector('button');
+    if (retry) retry.disabled = true;
+    try {
+      const alias = await readResource(active, 'image-map', id);
+      const blob = await readResource(active, 'image', alias);
+      if (!list.isConnected) return;
+      if (!blob) throw new Error('Missing image');
+      const url = URL.createObjectURL(blob);
+      imageUrls.add(url);
+      const open=el('button',{type:'button',class:'figure-preview','aria-label':'放大原题资料图',
+        onclick:()=>enlargeImage(url,'原题资料图')});
+      open.append(el('img', { src: url, alt: '原题资料图', loading: 'lazy',
+        onerror: () => {
+          imageUrls.delete(url);
+          URL.revokeObjectURL(url);
+          open.replaceWith(failure(id));
+        } }));
+      if (placeholder) placeholder.replaceWith(open);
+      else list.append(open);
+    } catch {
+      if (list.isConnected && !placeholder) list.append(failure(id));
+    } finally {
+      if (retry) retry.disabled = false;
     }
+  }
+  async function load() {
+    for (const id of ids) await loadImage(id);
   }
   if (!ids?.length) return null;
   if (!lazy) {
