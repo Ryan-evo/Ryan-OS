@@ -50,14 +50,18 @@ function passesScope(row, filter) {
     return row.unit === unit && Number(row.chapter?.match(/^第\s*(\d+)\s*章/)?.[1]) === Number(number);
   }
   if (filter?.startsWith('chapter:')) return Number(row.chapter?.match(/^第\s*(\d+)\s*章/)?.[1]) === Number(filter.slice(8));
+  if (filter?.startsWith('huali.math.') && row.module === 'math') {
+    return row.syllabusScopeIds?.includes(filter);
+  }
   return !filter || filter === row.topicId || filter === row.stageId || filter === row.chapterId ||
     row.topicId?.startsWith(filter + '.') || filter === row.chapter || filter === row.unit;
 }
 
 function queryRows(catalog, module, filter, archived) {
   const english = ['word_bank', 'careful_reading', 'seven_choose_five'].includes(module);
+  const mathScope = module === 'math' && filter?.startsWith('huali.math.');
   return catalog.filter(row => passesScope(row, filter) &&
-    (archived ? row.state === 'pending' : canSee(row)) &&
+    (archived ? row.state === 'pending' : mathScope ? row.state === 'candidate' : canSee(row)) &&
     (english ? row.kind === 'passage' || archived && module !== 'seven_choose_five' : row.kind === 'question'));
 }
 

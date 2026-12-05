@@ -4,6 +4,7 @@ import { button, crumbs, definition, el, formula, heading, kindNames, link, mess
 
 const encode = encodeURIComponent;
 const formatNumber = value => value.toLocaleString('zh-CN');
+const mathBanks = { ZY: '张宇 1000 题', LL: '李林 880 题', PE: '上海插班生历年真题' };
 
 function start(module, scope, title) {
   return link('开始自练', `/questions/${module}`, { scope, title }, 'button primary');
@@ -14,21 +15,33 @@ function mathList(title, items, descriptor, path) {
     rowLink(x.title, `${path}/${encode(x.id)}`, descriptor(x), `${formatNumber(x.count)} 题`))));
 }
 
+export function withMathScopes(catalog, stages) {
+  const locations = new Map(stages.flatMap(s => s.chapters.flatMap(c =>
+    c.topics.map(t => [t.id, [t.id, c.id, s.id]]))));
+  return catalog.map(row => ({ ...row, syllabusScopeIds: [...new Set(
+    [row.topicId, ...(row.auxiliaryTopicIds || [])].flatMap(id => locations.get(id) || []))] }));
+}
+
 export async function mathCourse(ctx, id) {
   const stages = await readResource(ctx.active, 'directory', 'math');
-  const catalog = (await ctx.catalog('math')).filter(q => q.state === 'candidate');
-  const counts = new Map();
+  const books = await ctx.catalog('math');
+  const catalog = books.filter(q => q.kind === 'question' && q.state === 'candidate');
+  const grouped = new Map();
   for (const row of catalog) {
-    const chart = row.topicId.slice(0, row.topicId.lastIndexOf('.s'));
-    for (const k of [row.topicId, row.stageId, chart]) counts.set(k, 1 + (counts.get(k) || 0));
+    for (const key of row.syllabusScopeIds) {
+      if (!grouped.has(key)) grouped.set(key, new Map());
+      grouped.get(key).set(row.id, row);
+    }
   }
-  const withCounts = list => list.map(n => ({ ...n, count: counts.get(n.id) || 0 }));
+  const withCounts = list => list.map(n => ({ ...n, count: grouped.get(n.id)?.size || 0 }));
   const stage = stages.find(s => s.id === id || s.chapters.some(c => c.id === id || c.topics.some(t => t.id === id)));
   const chapter = stage?.chapters.find(c => c.id === id || c.topics.some(t => t.id === id));
   const topic = chapter?.topics.find(t => t.id === id);
   if (id && !stage) return message('这个知识点不在当前目录中。', 'warn');
   if (!stage) {
-    const search = el('input', { type: 'search', placeholder: '搜索 98 个知识点', 'aria-label': '搜索数学知识点' });
+    const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
+    const chapterCount = stages.reduce((count, s) => count + s.chapters.length, 0);
+    const search = el('input', { type: 'search', placeholder: '搜索知识点', 'aria-label': '搜索数学知识点' });
     const found = el('div', { hidden: true });
     const directory = mathList('学习阶段', withCounts(stages), s => `${s.chapters.length} 章 · ${s.topic_count} 个知识点`, '/math');
     search.addEventListener('input', () => {
@@ -36,26 +49,23 @@ export async function mathCourse(ctx, id) {
       found.hidden = !needle;
       directory.hidden = Boolean(needle);
       if (!needle) return;
-      const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
-      const matches = topics.filter(t => [t.title, t.source_text, ...t.search_tags]
+      const matches = topics.filter(t => [t.title, t.source_text, ...(t.search_tags || [])]
         .some(v => String(v).toLocaleLowerCase().includes(needle)));
       found.replaceChildren(rows(withCounts(matches).map(t => rowLink(t.title, `/math/${encode(t.id)}`,
         t.chapter, `${formatNumber(t.count)} 题`)), '没有匹配的知识点。'));
     });
-    const books = await ctx.catalog('math');
     const sources = [...new Set(books.map(q => q.source_bank).filter(Boolean))];
-    const labels = { ZY:'张宇 1000 题', LL:'李林 880 题', PE:'上海插班生历年真题' };
     const shelves = sources.map(source => {
       const grouped = new Map();
       for (const q of books.filter(q => q.source_bank === source)) {
         const chapter = q.original_chapter || '原书章节待核';
         grouped.set(chapter, (grouped.get(chapter) || 0) + 1);
       }
-      return el('details', {class:'book-shelf'}, el('summary',{},labels[source] || source),
+      return el('details', {class:'book-shelf'}, el('summary',{},mathBanks[source] || source),
         rows([...grouped].map(([chapter,count]) => rowLink(chapter,'/questions/math','',count+' 题',
           { scope:'sourcebook:'+JSON.stringify([source,chapter]), title:chapter }))));
     });
-    return el('div',{class:'subject-hub math-hub'},heading('高等数学','6 个阶段 · 11 章 · 98 个知识点',
+    return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${topics.length} 个知识点`,
       el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
         link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'),
         document.documentElement.dataset.local==='true' && link('考研原卷','/legacy-exams',{},'button'))),
@@ -66,15 +76,22 @@ export async function mathCourse(ctx, id) {
   if (chapter) nav.push([stage.title, `/math/${encode(stage.id)}`]);
   if (topic) nav.push([chapter.title, `/math/${encode(chapter.id)}`]);
   nav.push([current.title]);
-  const count = counts.get(current.id) || 0;
+  const linked = grouped.get(current.id) || new Map();
+  const count = linked.size;
   const formulaCards = topic ? (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id)) : [];
   const actions = el('div', { class: 'head-actions' },
     count > 0 && start('math', current.id, current.title),
     formulaCards.length > 0 && link('公式卡', '/formulas', { topic: topic.id }, 'button'));
-  const chapterQuestions = chapter && !topic ? catalog.filter(q => q.chapterId === chapter.id).slice(0, 6) : [];
+  const chapterQuestions = chapter && !topic ? [...linked.values()].slice(0, 6) : [];
+  const sourceCounts = new Map();
+  if (topic) for (const row of linked.values()) {
+    const source = mathBanks[row.source_bank] || row.source_bank || '其他题源';
+    sourceCounts.set(source, (sourceCounts.get(source) || 0) + 1);
+  }
   return el('div', {}, crumbs(...nav), heading(current.title, `${formatNumber(count)} 道候选自练题`, actions),
     topic ? el('div', {},
       topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
+      [...sourceCounts].map(([source, total]) => definition(source, `${formatNumber(total)} 题`)),
       count === 0 ? message('该知识点暂无已归类的候选自练题。') :
         link('查看题目列表', '/questions/math', { scope: topic.id, title: topic.title }, 'button'),
       formulaCards.length ? section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
@@ -241,6 +258,16 @@ export async function bookCourse(ctx, domain, nodeId, itemId) {
   ]);
   const index = new Map(dir.map(n => [n.id, n]));
   const book = dir.find(n => n.kind === 'book');
+  const childrenByParent = new Map();
+  for (const entry of dir) {
+    if (!childrenByParent.has(entry.parent_id)) childrenByParent.set(entry.parent_id, []);
+    childrenByParent.get(entry.parent_id).push(entry);
+  }
+  for (const siblings of childrenByParent.values()) siblings.sort((a, b) => (a.order || 0) - (b.order || 0));
+  const childrenOf = entry => childrenByParent.get(entry.id) || [];
+  function flatten(entry) {
+    return [entry, ...childrenOf(entry).flatMap(flatten)];
+  }
   const path = `/book/${domain}`;
   const node = nodeId ? index.get(nodeId) : book;
   if (!node) return message('此章或小节不在教材学习目录。', 'warn');
@@ -259,29 +286,29 @@ export async function bookCourse(ctx, domain, nodeId, itemId) {
     knowledgeBody(item), attached.some(Boolean) ? section('配套教材内容', rows(attached.filter(Boolean).map(x =>
       rowLink(noteTitle(x), `${path}/${encode(x.section_id)}/${encode(x.id)}`, kindNames[x.kind])))) : '');
   }
-  const children = dir.filter(n => n.parent_id === node.id).sort((a, b) => (a.order || 0) - (b.order || 0));
-  const entries = await readResource(ctx.active, 'section', node.id) || [];
+  const hasDirectory = node.kind === 'book' || node.kind === 'chapter';
+  const children = hasDirectory ? childrenOf(node) : [];
+  async function readEntries(entry) {
+    const owners = ['book', 'chapter'].includes(entry.kind) ? [entry] : flatten(entry);
+    const groups = await Promise.all(owners.map(async owner => {
+      const records = await readResource(ctx.active, 'section', owner.id) || [];
+      return records.map(record => ({ ...record, ownerId: owner.id }));
+    }));
+    return groups.flat();
+  }
+  const entries = await readEntries(node);
   const readPath = location.hash.split('?')[0].slice(1);
   const params = new URLSearchParams(location.hash.split('?')[1]);
   if (params.has('read') && entries.length) {
     const offset = Math.min(entries.length-1,Math.max(0, parseInt(params.get('read'),10) || 0));
     const group = entries.slice(offset,offset+6);
     const contents = await Promise.all(group.map(row => readResource(ctx.active,'knowledge',row.id)));
-    const byParent = new Map();
-    for (const n of dir) {
-      if (!byParent.has(n.parent_id)) byParent.set(n.parent_id,[]);
-      byParent.get(n.parent_id).push(n);
-    }
-    for (const list of byParent.values()) list.sort((a,b)=>a.order-b.order);
-    function flatten(parent) {
-      return [parent,...(byParent.get(parent.id)||[]).flatMap(flatten)];
-    }
-    const linear = flatten(book);
-    // Some material belongs directly to a chapter, some to a section or subsection.
+    const linear = [book, ...childrenOf(book).flatMap(chapter => [chapter, ...childrenOf(chapter)])];
+    const readerNode = [...ordered].reverse().find(entry => linear.includes(entry));
     async function adjacent(delta) {
-      for (let pos=linear.indexOf(node)+delta;pos>=0 && pos<linear.length;pos+=delta) {
+      for (let pos=linear.indexOf(readerNode)+delta;pos>=0 && pos<linear.length;pos+=delta) {
         const next=linear[pos];
-        const local=await readResource(ctx.active,'section',next.id);
+        const local=await readEntries(next);
         if (local?.length) {
           return link(delta>0?'下一节':'上一节',path+'/'+encode(next.id),
             {read:delta>0?0:Math.floor((local.length-1)/6)*6},'button');
@@ -290,9 +317,9 @@ export async function bookCourse(ctx, domain, nodeId, itemId) {
       return null;
     }
     const chapter = ordered.find(n=>n.kind==='chapter');
-    const siblingLinks=(chapter?flatten(chapter):byParent.get(book.id)||[]).map(n=>{
+    const siblingLinks=(chapter?[chapter, ...childrenOf(chapter)]:childrenOf(book)).map(n=>{
       const a=link(n.title,path+'/'+encode(n.id),{read:0},'outline-link');
-      if(n===node)a.setAttribute('aria-current','location');
+      if(n===readerNode)a.setAttribute('aria-current','location');
       a.dataset.depth=n.kind;
       return a;
     });
@@ -343,20 +370,20 @@ export async function bookCourse(ctx, domain, nodeId, itemId) {
     const text = search.value.trim().toLocaleLowerCase();
     const nodes = children.filter(x => x.title.toLocaleLowerCase().includes(text));
     const matching = entries.filter(x => `${x.title} ${x.search}`.toLocaleLowerCase().includes(text));
-    const pageSize = 30;
+    const pageSize = hasDirectory ? 30 : Math.max(1, matching.length);
     const pages = Math.max(1, Math.ceil(matching.length / pageSize));
     page = Math.max(0, Math.min(page, pages - 1));
     const directory = nodes.map(n => rowLink(n.kind === 'chapter' ? `第 ${n.order} 章　${n.title}` : n.title,
       `${path}/${encode(n.id)}`, n.printed_start != null ? `教材 ${n.printed_start} 页` : ''));
     const items = matching.slice(page * pageSize, (page + 1) * pageSize).map(k =>
-      rowLink(k.title, `${path}/${encode(node.id)}/${encode(k.id)}`, kindNames[k.kind]));
+      rowLink(k.title, `${path}/${encode(k.ownerId)}/${encode(k.id)}`, kindNames[k.kind]));
     const pager = el('div', { class: 'actions pager' },
       el('button', { class: 'button', type: 'button', disabled: page === 0, onclick: () => { page--; draw(); } }, '上一页'),
       `${page + 1} / ${pages}`,
       el('button', { class: 'button', type: 'button', disabled: page + 1 >= pages, onclick: () => { page++; draw(); } }, '下一页'));
     list.replaceChildren(directory.length ? section(node.kind === 'book' ? '章节目录' : '小节目录', rows(directory)) : '',
-      items.length ? section(`教材内容 · ${matching.length} 项`, rows(items), pages > 1 ? pager : '') : '',
-      !directory.length && !items.length ? message(text ? '没有匹配的教材资料。' : '本节可展示内容待补全。') : '');
+      items.length ? rows(items) : '', items.length && pages > 1 ? pager : '',
+      !directory.length && !items.length ? message(text ? '没有匹配的教材资料。' : '暂无教材摘要。') : '');
   }
   search.addEventListener('input', () => { page = 0; draw(); });
   draw();

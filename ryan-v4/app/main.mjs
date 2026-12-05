@@ -15,7 +15,7 @@ import {historyPage,training} from './sessions.mjs';
 import { activeResources, backupLearning, getEvents, refreshResources, importStudyResources, offlineStatus,
   readResource, recordEvent, previewBackup, restorePoint, rollbackLearning, restoreLearning } from './storage.mjs';
 import { button, downloadJSON, el, heading, href, link, message, modules, releaseImages, rows, rowLink, section } from './ui.mjs';
-import { bookCourse, economicsCourse, englishCourse, mathCourse } from './courses.mjs';
+import { bookCourse, economicsCourse, englishCourse, mathCourse, withMathScopes } from './courses.mjs';
 import { formulaList, questionList, renderFormula, renderPractice } from './practice.mjs';
 
 const main = document.getElementById('main');
@@ -319,7 +319,10 @@ function home(ctx) {
 
 function getCatalog(active, module) {
   const key = active.hash + ':' + module;
-  if (!catalogCache.has(key)) catalogCache.set(key, readResource(active, 'catalog', module).then(x => x || []).catch(error => {
+  if (!catalogCache.has(key)) catalogCache.set(key, readResource(active, 'catalog', module).then(async rows => {
+    if (module !== 'math' || !rows?.length) return rows || [];
+    return withMathScopes(rows, await readResource(active, 'directory', 'math') || []);
+  }).catch(error => {
     catalogCache.delete(key);
     throw error;
   }));
