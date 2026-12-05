@@ -16,8 +16,19 @@ function mathList(title, items, descriptor, path) {
 }
 
 export function withMathScopes(catalog, stages) {
-  const locations = new Map(stages.flatMap(s => s.chapters.flatMap(c =>
-    c.topics.map(t => [t.id, [t.id, c.id, s.id]]))));
+  const locations = new Map();
+  for (const stage of stages) for (const chapter of stage.chapters) {
+    const topics = new Map(chapter.topics.map(topic => [topic.id, topic]));
+    for (const topic of chapter.topics) {
+      const scopes = new Set([topic.id, chapter.id, stage.id]);
+      let parent = topics.get(topic.parent_id);
+      while (parent && !scopes.has(parent.id)) {
+        scopes.add(parent.id);
+        parent = topics.get(parent.parent_id);
+      }
+      locations.set(topic.id, [...scopes]);
+    }
+  }
   return catalog.map(row => ({ ...row, syllabusScopeIds: [...new Set(
     [row.topicId, ...(row.auxiliaryTopicIds || [])].flatMap(id => locations.get(id) || []))] }));
 }
