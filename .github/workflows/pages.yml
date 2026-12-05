@@ -1,8 +1,6 @@
-name: Build Ryan-OS public site
+name: Publish Ryan-OS CLASSIC
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 412c8204f176bf194dc39f8bcab33c3538c0e93f
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,18 +22,30 @@ jobs:
           python-version: '3.12'
       - name: Install the verified public KaTeX dependency
         run: python3 ryan-v4/deploy/hydrate-katex.py
-      - name: Build the public-only PWA
-        run: python3 ryan-v4/scripts/build.py --public --out dist
-        env:
-          RYAN_PERSONAL_PROJECT_URL: ${{ vars.RYAN_PERSONAL_PROJECT_URL }}
-          RYAN_PERSONAL_PUBLISHABLE_KEY: ${{ vars.RYAN_PERSONAL_PUBLISHABLE_KEY }}
-      - name: Verify export boundary
+      - name: Build the fixed CLASSIC snapshot
+        run: python3 ryan-v4/scripts/build.py --public --public-resources ryan-v4/deploy/cloudflare-bank-v45 --out dist
+      - name: Verify public shell and exact resource bytes
         run: |
           test -f dist/index.html
           test -f dist/sw.js
+          grep -Fq 'data-public-resources="true"' dist/index.html
           test ! -e dist/legacy-exams
           test ! -e dist/private
-          test ! -e dist/study-resources
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          base = Path('dist/study-resources')
+          data = (base / 'install.json').read_bytes()
+          assert hashlib.sha256(data).hexdigest() == 'b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6'
+          manifest = json.loads(data)
+          assert len(manifest['chunks']) == 16
+          whole = hashlib.sha256()
+          for chunk in manifest['chunks']:
+              raw = (base / 'parts' / (chunk['sha256'] + '.bin')).read_bytes()
+              assert len(raw) == chunk['size'] and hashlib.sha256(raw).hexdigest() == chunk['sha256']
+              whole.update(raw)
+          assert whole.hexdigest() == 'b1de21f4cae4d6421ecec62fbcfb656194088a03aa9eedf0d5f3f6b92e474f69'
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
