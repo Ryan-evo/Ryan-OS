@@ -1,6 +1,6 @@
 import {editQuestionLink} from './question-edit.mjs';
 import { readResource, recordEvent, recordEvents } from './storage.mjs';
-import { button, crumbs, definition, el, formula, heading, href, images, link, message, modules,
+import { button, crumbs, definition, distinctQuestionTasks, el, formula, heading, href, images, link, message, modules,
   questionLabel, rowLink, rows, section, subjectPath, textMath, values } from './ui.mjs';
 
 const canSee = row => ['candidate', 'pending'].includes(row.state);
@@ -40,25 +40,33 @@ function routeFor(row) {
 }
 
 function passesScope(row, filter) {
+  if (filter === 'outside-syllabus') return row.mathClassificationStatus === 'out_of_scope';
+  if (filter === 'quality-hold') return row.mathClassificationStatus === 'in_scope' && row.state === 'pending';
   if(filter?.startsWith('past:'))return row.source_bank==='PE' && row.state==='candidate' && row.chapterId===filter.slice(5);
   if(filter?.startsWith('paper:'))return row.source_bank==='PE' && row.paper_group_id===filter.slice(6);
   if (filter?.startsWith('sourcebook:')) {
-    return filter.slice(10) === JSON.stringify([row.source_bank,row.original_chapter || '原书章节待核']);
+    return filter.slice('sourcebook:'.length) === JSON.stringify([row.source_bank,row.original_chapter || '原书章节待核']);
   }
   if (filter?.startsWith('bookchapter:')) {
     const [,unit,number] = filter.split(':');
     return row.unit === unit && Number(row.chapter?.match(/^第\s*(\d+)\s*章/)?.[1]) === Number(number);
   }
   if (filter?.startsWith('chapter:')) return Number(row.chapter?.match(/^第\s*(\d+)\s*章/)?.[1]) === Number(filter.slice(8));
+  if (filter?.startsWith('huali.math.') && row.module === 'math') {
+    return row.syllabusScopeIds?.includes(filter);
+  }
   return !filter || filter === row.topicId || filter === row.stageId || filter === row.chapterId ||
     row.topicId?.startsWith(filter + '.') || filter === row.chapter || filter === row.unit;
 }
 
 function queryRows(catalog, module, filter, archived) {
   const english = ['word_bank', 'careful_reading', 'seven_choose_five'].includes(module);
-  return catalog.filter(row => passesScope(row, filter) &&
-    (archived ? row.state === 'pending' : canSee(row)) &&
+  const mathScope = module === 'math' && filter?.startsWith('huali.math.');
+  const matches = catalog.filter(row => passesScope(row, filter) &&
+    (filter || !row.mathClassificationStatus || row.mathClassificationStatus === 'in_scope') &&
+    (archived ? row.state === 'pending' : mathScope ? row.state === 'candidate' : canSee(row)) &&
     (english ? row.kind === 'passage' || archived && module !== 'seven_choose_five' : row.kind === 'question'));
+  return module === 'math' && !archived && (!filter || mathScope) ? distinctQuestionTasks(matches) : matches;
 }
 
 function selects(name, choices, labelFor = x => x) {

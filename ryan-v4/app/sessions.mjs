@@ -2,7 +2,7 @@ import {planningState} from './planning.mjs';
 import {reviewStatus,nextSlot} from './review-state.mjs';
 import {dateOf} from './reward-dates.mjs';
 import {manualReview, reference, passageParagraphs} from './practice.mjs';
-import {button,el,heading,link,rows,rowLink,section,textMath,modules,images,questionLabel} from './ui.mjs';
+import {button,distinctQuestionTasks,el,heading,link,rows,rowLink,section,textMath,modules,images,questionLabel} from './ui.mjs';
 import {readResource,recordEvent,saveSessionAction,attachPhoto,photoBlob} from './storage.mjs';
 
 function select(label,options) {
@@ -77,7 +77,9 @@ const levels = new Map([
   ['4',3], ['综合',3], ['较难',3], ['拓展',3], ['挑战',3],
 ]);
 function level(q) { return levels.get(String(q.difficulty)) || 0; }
-function topics(q) { return q.topicName ? [q.topicName] : q.tags || []; }
+function topics(q) {
+  return q.mathClassificationStatus ? q.syllabusTopicNames : q.topicName ? [q.topicName] : q.tags || [];
+}
 
 function chooseQuestions(pool, count, ordering, events) {
   const items = [...pool];
@@ -115,8 +117,8 @@ export async function training(ctx,id) {
   let controls=[],catalog=[],generation=0;
   function labeled(label,control) { return el('label',{},label,control); }
   function matches() {
-    return catalog.filter(q=>controls.every(({values,control})=>!control.value || values(q).includes(control.value))
-      && (order.value!=='ascending' || level(q)>0));
+    return distinctQuestionTasks(catalog.filter(q=>controls.every(({values,control})=>!control.value || values(q).includes(control.value))
+      && (order.value!=='ascending' || level(q)>0)));
   }
   function showCount() {
     const total=matches().length;
@@ -141,7 +143,8 @@ export async function training(ctx,id) {
     start.disabled=true;
     const rows=await ctx.catalog(subject.value);
     if(ticket!==generation)return;
-    catalog=rows.filter(q=>q.kind==='question'&&q.submit);
+    catalog=rows.filter(q=>q.kind==='question' && q.submit &&
+      (!q.mathClassificationStatus || q.mathClassificationStatus==='in_scope'));
     const present=v=>v == null || v==='' ? [] : [String(v)];
     const definitions=[
       ['章节',q=>present(q.chapterName || q.chapter)], ['知识点',topics],
@@ -200,7 +203,10 @@ async function session(ctx,id) {
     const next = writes.then(async () => {
       const keys = action === 'finish' ? config.ids : action === 'submit' ? [key] : [];
       for (const q of keys) {
-        if (!answers.has(q)) answers.set(q,await readResource(ctx.active,'answer',q));
+        if (!answers.has(q)) {
+          const answer = await readResource(ctx.active,'answer',q);
+          answers.set(q, catalog.get(q)?.submit ? answer : undefined);
+        }
       }
       const state = await saveSessionAction(id,config,action,answers,key,value);
       submissions = state.submissions;
@@ -222,7 +228,7 @@ async function session(ctx,id) {
     const p=await readResource(ctx.active,'prompt',key);
     const article=q.passageId&&await readResource(ctx.active,'passage',q.passageId);
     const choices=config.module==='word_bank'?article?.options:p.options;
-    const saved=submissions.get(key), locked=finished||Boolean(saved);
+    const saved=submissions.get(key), locked=finished||Boolean(saved)||!q.submit;
     const field=choices?.length ? select('你的答案',[['','请选择'],...choices.map(x=>[x.label,x.label+' · '+x.text])]) :
       el('textarea',{'aria-label':'你的答案',maxlength:5000});
     field.value=saved?.value??drafts.get(key)??'';field.disabled=locked;

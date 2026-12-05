@@ -24,13 +24,19 @@ jobs:
       - name: Install the verified public KaTeX dependency
         run: python3 ryan-v4/deploy/hydrate-katex.py
       - name: Build the public-only PWA
-        run: python3 ryan-v4/scripts/build.py --public --out dist
+        run: |
+          if [ -d ryan-v4/public-release ]; then
+            python3 ryan-v4/scripts/build.py --public --public-resources ryan-v4/public-release --out dist
+          else
+            python3 ryan-v4/scripts/build.py --public --out dist
+          fi
       - name: Verify export boundary
         run: |
           test -f dist/index.html
           test -f dist/sw.js
           test ! -e dist/legacy-exams
           test ! -e dist/private
+          test ! -e dist/study-resources/publication.json
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

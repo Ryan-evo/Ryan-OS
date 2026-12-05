@@ -1,5 +1,5 @@
 import {searchPrompts} from './storage.mjs';
-import {button,el,heading,link,modules,rowLink,rows,textMath} from './ui.mjs';
+import {button,distinctQuestionTasks,el,heading,link,modules,rowLink,rows,textMath} from './ui.mjs';
 
 const subjects = {
   math:'高等数学',
@@ -19,7 +19,7 @@ export async function searchPage(ctx,query){
     row:q,
     phrases:normalize([
       q.id,q.title,q.number,q.original_id,q.source,q.source_bank,q.unit,q.original_chapter,
-      chapter(q),q.topicName,q.stageId,q.topicId,q.year,q.month,q.set,...(q.tags||[]),
+      chapter(q),q.topicName,q.stageId,q.topicId,q.year,q.month,q.set,...(q.tags||[]),...(q.syllabusTopicNames||[]),
     ].join(' ')),
   }));
   let saved={};
@@ -55,7 +55,8 @@ export async function searchPage(ctx,query){
   subject.onchange=()=>{setBanks();setChapters();run();};
   bank.onchange=()=>{setChapters();run();};
   scope.onchange=()=>run();
-  function draw(matches){
+  function draw(found){
+    const matches=distinctQuestionTasks(found);
     results.replaceChildren();
     status.textContent=matches.length.toLocaleString('zh-CN')+' 道匹配';
     let shown=0;
@@ -92,7 +93,7 @@ export async function searchPage(ctx,query){
         if(serial!==generation || !form.isConnected) return;
         for(const [,id,prompt] of block){
           const {row,phrases}=metadata.get(id);
-          const text=phrases+' '+normalize(prompt.stem);
+          const text=phrases+' '+normalize([prompt.stem,prompt.searchText].filter(Boolean).join(' '));
           if(words.every(word=>text.includes(word)))extra.push(row);
         }
       }

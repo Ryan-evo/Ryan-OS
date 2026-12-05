@@ -9,6 +9,16 @@ export const subjectPath = {
   math: '/math', economics_choice: '/econ', economics_definition: '/econ',
   word_bank: '/english', careful_reading: '/english',
 };
+
+export function distinctQuestionTasks(rows) {
+  const seen = new Set();
+  return rows.filter(row => {
+    const key = row.mathTaskId || row.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 export const kindNames = {
   topics: '概念', content: '教材摘要', formulas: '公式与推导', figures: '图形',
   exercises: '教材习题索引', tables: '教材表格', relations: '知识点关系',

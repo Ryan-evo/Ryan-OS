@@ -1,7 +1,7 @@
 import {entryCompleted,entryQuantity,entryTitle} from './task-rules.mjs';
 import {questionEditPage} from './question-edit.mjs';
 import {legacyExamPage} from './legacy-exams.mjs';
-import {publicHistory,publicHome,publicPractice,resourcePreview} from './public-study.mjs';
+import {publicHistory,publicHome,publicPractice} from './public-study.mjs';
 import {roundPage,pastPapersPage} from './math-extras.mjs';
 import {searchPage} from './search.mjs';
 import {attemptPage,progressPage} from './progress.mjs';
@@ -12,10 +12,10 @@ import {rewardStats} from './reward-rules.mjs';
 import {planningPage,planningState} from './planning.mjs';
 import {companionCard,rewardsPage} from './companion.mjs';
 import {historyPage,training} from './sessions.mjs';
-import { activeResources, backupLearning, getEvents, refreshResources, importStudyResources, offlineStatus,
-  readResource, recordEvent, previewBackup, restorePoint, rollbackLearning, restoreLearning } from './storage.mjs';
+import { activeResources, backupLearning, cloudResources, getEvents, refreshResources, importStudyResources, offlineStatus,
+  readResource, resourceOverview, recordEvent, previewBackup, restorePoint, rollbackLearning, restoreLearning } from './storage.mjs';
 import { button, downloadJSON, el, heading, href, link, message, modules, releaseImages, rows, rowLink, section } from './ui.mjs';
-import { bookCourse, economicsCourse, englishCourse, mathCourse } from './courses.mjs';
+import { bookCourse, economicsCourse, englishCourse, mathCourse, withMathScopes } from './courses.mjs';
 import { formulaList, questionList, renderFormula, renderPractice } from './practice.mjs';
 
 const main = document.getElementById('main');
@@ -33,7 +33,7 @@ const shellRegistration = serviceWorkers?.register('./sw.js', { scope: './' })
   .then(() => ({}), error => ({ error }));
 const catalogCache = new Map();
 
-if (['/repair', '/repair.html'].includes(location.pathname)) {
+  if (['/repair', '/repair.html'].includes(location.pathname)) {
   history.replaceState(history.state, '', '/' + location.hash);
 }
 
@@ -47,12 +47,12 @@ const mib=bytes=>(bytes/1048576).toFixed(1)+' MiB';
 installation.append(progressTitle,progressBar,progressSize,progressGroups);
 main.before(installation);
 window.addEventListener('ryan-install',async event=>{
-  const {message,loaded,total,downloaded,group,checked,groupBytes,done}=event.detail;
+  const {message,loaded,total,downloaded,fromCloud,group,checked,groupBytes,done}=event.detail;
   installation.hidden=false;
   progressTitle.textContent=message;
   if(total){
     progressBar.max=total;progressBar.value=loaded;
-    progressSize.textContent=(publicWorkspace?'本次读取 ':'本次下载 ')+mib(downloaded)+' · 已回读 '+mib(loaded)+' · 待准备 '+mib(total-loaded);
+    progressSize.textContent=(publicWorkspace && !fromCloud?'本次读取 ':'本次下载 ')+mib(downloaded)+' · 已回读 '+mib(loaded)+' · 待准备 '+mib(total-loaded);
     if(!loaded && !group){groupRows.clear();progressGroups.replaceChildren();}
   }
   if(group){
@@ -67,12 +67,17 @@ window.addEventListener('ryan-install',async event=>{
   }
 });
 let lastCheck = 0;
+let cloudUpdateStatus = '';
 function checkForUpdate() {
-  if (publicWorkspace || localPackage || !navigator.onLine || Date.now() - lastCheck < 3600000) return;
+  if (localPackage || !navigator.onLine || Date.now() - lastCheck < 3600000 ||
+      (publicWorkspace && (!cloudResources || installed?.resourceSource !== 'cloud'))) return;
   lastCheck = Date.now();
+  if (cloudResources && lastCheck - Date.parse(installed.checkedAt) < 3600000) return;
+  cloudUpdateStatus = '正在检查更新';
   refreshResources(false,true).then(next => {
+    cloudUpdateStatus = next.hash === installed?.hash ? '已是最新版本' : '新版本已准备就绪';
     if (installed && (!installed.complete || next.hash !== installed.hash)) navigate();
-  }).catch(() => {});
+  }).catch(() => { cloudUpdateStatus = '检查更新未完成'; });
 }
 
 function readTheme() {
@@ -142,6 +147,22 @@ function setupFileInput(text, accept, handler) {
 async function settings() {
   const offline = el('p',{class:'muted',role:'status'});
   const installResult=el('p',{role:'status',class:'install-result'});
+  async function updateCloud(force, redownload = false) {
+    if (redownload && !window.confirm('重新下载全部公开资源？这会使用网络流量。')) return;
+    const previousHash = installed?.hash;
+    installResult.textContent = '正在检查公开学习资源…';
+    try {
+      const next = await refreshResources(force,false,redownload);
+      cloudUpdateStatus = next.hash === previousHash ? '已是最新版本' : '新版本已准备就绪';
+      lastCheck = Date.now();
+      if (installed?.resourceSource !== 'file' && (!installed || installed.resourceSource === 'cloud')) await navigate();
+      const status = document.querySelector('.install-result');
+      if (status) status.textContent = force ? '公开资源已通过完整性校验。' :
+        next.hash === previousHash ? '公开资源已是最新版本。' : '公开资源已准备就绪。';
+    } catch (error) {
+      installResult.textContent = error.message;
+    }
+  }
   const browserInstall=setupFileInput('选择完整学习资源文件','.ryanstudy,.bin,application/octet-stream',async file=>{
     installResult.textContent='正在核验并保存资料…';
     try{
@@ -155,10 +176,16 @@ async function settings() {
   const update = button('检查离线就绪', async () => {
     update.disabled = true;
     try {
+      if (publicWorkspace && !installed && !cloudResources) {
+        const shell = await checkOfflineShell();
+        offline.textContent = shell.ready ? '三科公开练习已可离线使用。' : shell.message;
+        return;
+      }
       const count = await offlineStatus();
       if (!count) {
         offline.textContent = localPackage ? '学习资料校验失败。请启动本机安装程序后修复。' :
-          (publicWorkspace ? '学习资料校验失败。请重新选择已授权的资源文件。' : '学习资料校验失败。请联网修复后再次检查。');
+          (publicWorkspace && installed?.resourceSource !== 'cloud' ? '学习资料校验失败。请重新选择已授权的资源文件。' :
+            '学习资料校验失败。请联网修复后再次检查。');
         return;
       }
       offline.textContent = '正在检查离线网页…';
@@ -241,6 +268,8 @@ async function settings() {
     finally { undo.disabled=false; }
   });
   undo.hidden=!await restorePoint();
+  const resources = publicWorkspace ? await resourceOverview() : null;
+  const classification = installed?.mathClassification;
   return el('div', {}, heading('设置', '学习备份与外观'),
     section('本机保存',storageInfo,persist,installed?.verifiedGroups &&
       el('details',{},el('summary',{},'查看分科校验记录'),el('ul',{},Object.entries(installed.verifiedGroups)
@@ -248,10 +277,23 @@ async function settings() {
     section('学习备份', el('div', { class: 'settings-card' },
       el('p', {}, '把导出的 JSON 存到 iCloud Drive，再从另一台设备恢复。'),
       el('div', { class: 'actions' }, exportButton, backupInput.label, undo), backupStatus)),
-    publicWorkspace && section('完整学习资源', el('div',{class:'settings-card'},
-      el('p',{},installed?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章 · 双教材。':'尚未安装完整资源。请在正式使用的浏览器或主屏幕应用选择已授权的 .ryanstudy 文件。'),
+    publicWorkspace && section('学习资源', el('div',{class:'settings-card'},
+      el('p',{},installed?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章。':
+        cloudResources?'联网后自动安装公开资源。':'三科原创练习可以直接使用。私人备用包可在这里恢复。'),
       installed && el('p',{class:'muted'},'高等数学 '+installed.counts.modules.math+' · 经济学 '+(installed.counts.modules.economics_choice+installed.counts.modules.economics_definition)+' · 英语 '+(installed.counts.modules.word_bank+installed.counts.modules.careful_reading)+' 道题'),
-      el('div',{class:'actions'},browserInstall.label,installed && update,installed && link('打开学习中心','/',{},'button primary')),installResult,offline)),
+      el('ul',{},
+        el('li',{},'网站版本 '+(document.documentElement.dataset.version || '未记录')),
+        el('li',{},'题库版本 '+(installed?.version || '未安装')),
+        el('li',{},'本地资源数据 '+mib(resources.bytes)),
+        cloudResources && el('li',{},'云端资源 '+(resources.cloudBytes == null?'尚未获取大小':mib(resources.cloudBytes))),
+        el('li',{},classification ? '已归入考纲 '+classification.inScope+' 道 · 已复核 '+classification.reviewed+' / '+classification.total+
+          ' 道 · 已有题目的叶级考点 '+classification.coveredLeaves+' / '+classification.leaves : '精准分类进度待接入'),
+        el('li',{},installed?.checkedAt ? '最近完整校验 '+new Date(installed.checkedAt).toLocaleString('zh-CN') : '离线资源尚未完整校验'),
+        cloudResources && el('li',{},cloudUpdateStatus || (navigator.onLine?'联网时自动检查更新':'离线，联网后检查更新'))),
+      el('div',{class:'actions'},browserInstall.label,cloudResources && button('检查更新',()=>updateCloud(false)),
+        cloudResources && button('校验或修复公开资源',()=>updateCloud(true)),(installed || !cloudResources) && update,
+        cloudResources && button('重新下载公开资源',()=>updateCloud(true,true)),
+        installed && link('打开学习中心','/',{},'button primary')),installResult,offline)),
     !publicWorkspace && section('离线学习', el('div', { class: 'settings-card' }, update, button('检查更新或修复资料', async () => {
         try {
           await refreshResources(true);
@@ -319,7 +361,13 @@ function home(ctx) {
 
 function getCatalog(active, module) {
   const key = active.hash + ':' + module;
-  if (!catalogCache.has(key)) catalogCache.set(key, readResource(active, 'catalog', module).then(x => x || []).catch(error => {
+  if (!catalogCache.has(key)) catalogCache.set(key, readResource(active, 'catalog', module).then(async rows => {
+    if (module !== 'math' || !rows?.length) return rows || [];
+    const [stages, classification] = await Promise.all([
+      readResource(active, 'directory', 'math'), readResource(active, 'classification', 'math'),
+    ]);
+    return withMathScopes(rows, stages || [], classification);
+  }).catch(error => {
     catalogCache.delete(key);
     throw error;
   }));
@@ -332,7 +380,7 @@ async function page(ctx, path, query) {
   if (publicWorkspace && !ctx.active){
     if (!route) return publicHome(ctx);
     if (route==='history')return publicHistory(ctx);
-    if (['math','econ','english'].includes(route))return resourcePreview(route);
+    if (['math','econ','english'].includes(route))return publicPractice(ctx,route);
     if (!['settings','plan','rewards','dogs'].includes(route))return el('div',{},heading('公开工作区'),link('前往公开练习','/'));
   }
   if (!route) return home(ctx);

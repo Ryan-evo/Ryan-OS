@@ -3,9 +3,10 @@ import {nextSlot,reviewStatus} from './review-state.mjs';
 import {dateOf} from './reward-dates.mjs';
 import {recordEvent,readResource} from './storage.mjs';
 import {reference} from './practice.mjs';
-import {button,el,heading,link,modules,section} from './ui.mjs';
+import {button,distinctQuestionTasks,el,heading,link,modules,section} from './ui.mjs';
 
-const points=q=>[q.topicId,...(q.tags||[])].filter(p=>typeof p==='string' && p.trim());
+const points=q=>q.mathClassificationStatus ? q.syllabusTopicIds :
+  [q.topicId,...(q.tags||[])].filter(p=>typeof p==='string' && p.trim());
 const sameSubject=(a,b)=>a===b || a.startsWith('economics') && b.startsWith('economics') ||
   ['careful_reading','word_bank'].includes(a) && ['careful_reading','word_bank'].includes(b);
 function practiceLink(label,q,r,slot){
@@ -60,8 +61,11 @@ export async function reviewPage(ctx,module,id){
     function fill(){
       term.hidden=!allowPersonal.checked;
       const text=search.value.trim().toLowerCase();
-      const available=pool.filter(q=>(shared(q)||allowPersonal.checked) &&
-        [q.id,q.title,q.chapter,q.original_id].filter(Boolean).join(' ').toLowerCase().includes(text));
+      const available=distinctQuestionTasks(pool.filter(q=>
+        (!original.mathTaskId || q.mathTaskId!==original.mathTaskId) &&
+        (!q.mathClassificationStatus || q.mathClassificationStatus==='in_scope') &&
+        (shared(q)||allowPersonal.checked) &&
+        [q.id,q.title,q.chapter,q.original_id].filter(Boolean).join(' ').toLowerCase().includes(text)));
       choices.replaceChildren(...available.slice(0,40).map(q=>el('option',{value:q.id},q.title+' · '+q.id)));
       info.textContent=available.length?'匹配 '+available.length+' 道，显示前 '+Math.min(40,available.length)+' 道。':'暂无匹配的已标注变式。';
     }

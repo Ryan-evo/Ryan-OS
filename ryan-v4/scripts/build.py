@@ -13,7 +13,7 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'app'
 FILES = ['index.html', 'manifest.webmanifest', 'study.css', 'main.mjs', 'ui.mjs', 'storage.mjs',
-         'review-state.mjs', 'review-page.mjs','progress.mjs','search.mjs','math-extras.mjs','legacy-exams.mjs','question-edit.mjs','browser-release.mjs','public-study.mjs', 'companion.mjs', 'planning.mjs', 'reward-dates.mjs', 'dogs/corgi.webp', 'dogs/samoyed.webp', 'dogs/retriever.webp', 'dogs/dachshund.webp', 'courses.mjs', 'sessions.mjs', 'practice.mjs', 'vendor/katex/LICENSE', 'vendor/katex/katex.mjs', 'vendor/katex/katex.min.css']
+         'review-state.mjs', 'review-page.mjs','progress.mjs','search.mjs','math-extras.mjs','legacy-exams.mjs','question-edit.mjs','browser-release.mjs','public-study.mjs', 'public-questions.mjs', 'companion.mjs', 'planning.mjs', 'reward-dates.mjs', 'dogs/corgi.webp', 'dogs/samoyed.webp', 'dogs/retriever.webp', 'dogs/dachshund.webp', 'courses.mjs', 'sessions.mjs', 'practice.mjs', 'vendor/katex/LICENSE', 'vendor/katex/katex.mjs', 'vendor/katex/katex.min.css']
 
 
 def png_chunk(name, value):
@@ -44,9 +44,50 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def build(out, hosted=False, local=False, public=False):
+def public_resource_files(directory):
+    descriptor_path = directory / 'install.json'
+    raw = descriptor_path.read_bytes()
+    approval = json.loads((directory / 'publication.json').read_bytes())
+    if approval.get('descriptor_sha256') != sha(raw) or not approval.get('rights_reference', '').strip():
+        raise SystemExit('Public resource descriptor needs a matching publication approval.')
+    descriptor = json.loads(raw)
+    chunks = descriptor['chunks']
+    hash_pattern = re.compile(r'[0-9a-f]{64}')
+    if not hash_pattern.fullmatch(descriptor['hash']) or not 1 <= len(chunks) <= 100:
+        raise SystemExit('Invalid public resource descriptor.')
+    files = {'install.json': descriptor_path}
+    total = 0
+    for part in chunks:
+        digest, size = part['sha256'], part['size']
+        if not hash_pattern.fullmatch(digest) or type(size) is not int or not 0 < size <= 8 * 1024 * 1024:
+            raise SystemExit('Invalid public resource chunk.')
+        name = f'parts/{digest}.bin'
+        path = directory / name
+        if path.stat().st_size != size or sha(path.read_bytes()) != digest:
+            raise SystemExit(f'Public resource chunk checksum mismatch: {name}')
+        files[name] = path
+        total += size
+    if descriptor['size'] != total:
+        raise SystemExit('Public resource size does not match the descriptor.')
+    manifest_index, offset, size, digest = descriptor['manifest']
+    if (not 0 <= manifest_index < len(chunks) or not 0 <= offset or not 0 < size <= 2 * 1024 * 1024 or
+            offset + size > chunks[manifest_index]['size']):
+        raise SystemExit('Public resource manifest pointer is invalid.')
+    with files[f"parts/{chunks[manifest_index]['sha256']}.bin"].open('rb') as part:
+        part.seek(offset)
+        manifest_bytes = part.read(size)
+    manifest = json.loads(manifest_bytes)
+    if sha(manifest_bytes) != digest or manifest['hash'] != descriptor['hash'] or manifest['format'] != 'ryan-study-shards-v1':
+        raise SystemExit('Public resource manifest checksum or format mismatch.')
+    return files
+
+
+def build(out, hosted=False, local=False, public=False, public_resources=None):
     if out.exists():
         raise SystemExit('Use a new empty public build directory.')
+    if public_resources and (not public or hosted or local):
+        raise SystemExit('Static resource publication requires a standalone public build.')
+    resources = public_resource_files(public_resources) if public_resources else {}
     css = (SOURCE / 'vendor/katex/katex.min.css').read_text()
     fonts = sorted(set(re.findall(r'url\((fonts/[\w.-]+)\)', css)))
     filenames = FILES + [f'vendor/katex/{f}' for f in fonts]
@@ -77,6 +118,9 @@ def build(out, hosted=False, local=False, public=False):
     if public:
         index = out / 'index.html'
         index.write_text(index.read_text().replace('<html lang="zh-CN"', '<html lang="zh-CN" data-public="true"'))
+        if resources:
+            index.write_text(index.read_text().replace('data-public="true"', 'data-public="true" data-public-resources="true"')
+                             .replace("connect-src 'none'", "connect-src 'self'"))
     for size in (192, 512):
         name = f'icon-{size}.png'
         (out / name).write_bytes(draw_icon(size))
@@ -84,28 +128,42 @@ def build(out, hosted=False, local=False, public=False):
     if local:
         from legacy_exams import copy_legacy_exams
         filenames.extend(copy_legacy_exams(ROOT.parent, out))
+    template = (SOURCE / 'sw.template.js').read_text()
+    hashes = {name: sha((out / name).read_bytes()) for name in filenames}
+    app_version = sha(json.dumps(hashes, sort_keys=True).encode() + template.encode())[:12]
+    index = out / 'index.html'
+    index.write_text(index.read_text().replace('<html lang="zh-CN"', f'<html lang="zh-CN" data-version="{app_version}"'))
     document = 'index.html'
     if hosted and public:
         # Hosted HTML is decorated by the platform. Cache the same document as inert bytes.
         document = 'index.offline'
         shutil.copyfile(out / 'index.html', out / document)
         filenames.append(document)
-    hashes = {name: sha((out / name).read_bytes()) for name in filenames
-              if name != 'index.html' or document == name}
-    template = (SOURCE / 'sw.template.js').read_text()
+        del hashes['index.html']
+    hashes[document] = sha((out / document).read_bytes())
     version = sha(json.dumps(hashes, sort_keys=True).encode() + template.encode())[:16]
     script = template.replace('__RYAN_VERSION__', version).replace('__RYAN_FILES__', json.dumps(hashes)).replace('__RYAN_DOCUMENT__', document)
     (out / 'sw.js').write_text(script)
     (out / '.nojekyll').touch()
+    resource_names = [f'study-resources/{name}' for name in resources]
+    total_bytes = sum((out / name).stat().st_size for name in filenames + ['sw.js'])
+    total_bytes += sum(path.stat().st_size for path in resources.values())
+    if total_bytes > 1_000_000_000:
+        raise SystemExit('Published files would exceed the GitHub Pages 1 GB limit.')
+    for name, path in zip(resource_names, resources.values()):
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
     output_files = sorted(str(p.relative_to(out)) for p in out.rglob('*') if p.is_file())
-    assert set(output_files) == set(filenames) | {'sw.js', '.nojekyll'}
+    assert set(output_files) == set(filenames + resource_names) | {'sw.js', '.nojekyll'}
     print(json.dumps({'shell_version': version, 'files': len(output_files), 'bytes':
-                      sum((out / name).stat().st_size for name in output_files)}, indent=2))
+                      total_bytes, 'resource_bytes': sum(path.stat().st_size for path in resources.values())}, indent=2))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=ROOT / 'dist')
     parser.add_argument('--public', action='store_true')
+    parser.add_argument('--public-resources', type=Path, help='Approved static shard release directory')
     args = parser.parse_args()
-    build(args.out, public=args.public)
+    build(args.out, public=args.public, public_resources=args.public_resources)

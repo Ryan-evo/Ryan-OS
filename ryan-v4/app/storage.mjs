@@ -1,7 +1,9 @@
-import {browserRelease} from './browser-release.mjs';
+import {browserRelease, compatibleBrowserReleases} from './browser-release.mjs';
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const hashPattern = /^[a-f0-9]{64}$/;
 const publicWorkspace = document.documentElement.dataset.public === 'true';
+export const cloudResources = publicWorkspace && document.documentElement.dataset.publicResources === 'true';
+const cloudManifest = 'public-active';
 const studyFormat = publicWorkspace ? 'ryan-os-v4-public-learning' : 'ryan-os-v4-learning';
 // A valid settings record keeps V4's existing database readable by previous releases.
 const restoreMarker = '7767c2a6-ca74-42dd-934f-5231d0bcb7af';
@@ -76,7 +78,7 @@ function get(db, store, key) {
 
 const inflight = new Map();
 let manifestRequest;
-let manifestChecksAll = false;
+let manifestCheckLevel = 0;
 
 async function sha(bytes) {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -104,6 +106,14 @@ async function getSite(path) {
   return response;
 }
 
+async function getCloud(path, cache = 'no-store') {
+  const response = await fetch(new URL('./study-resources/' + path, import.meta.url), {
+    credentials: 'omit', cache, redirect: 'error', signal: AbortSignal.timeout(20000),
+  });
+  check(response.ok, '暂时无法访问公开学习资料，请稍后重试。');
+  return response;
+}
+
 function cachePut(db, store, key, value) {
   return transaction(db, [store], 'readwrite', tx => tx.objectStore(store).put(value, key));
 }
@@ -118,10 +128,13 @@ async function verifiedPart(db, part) {
     await sha(stored) === part.sha256 ? new Blob([stored]) : null;
 }
 
-async function install(force, file) {
+async function install(force, file, redownload = false, fileDescriptor) {
   const db = await resources();
-  const current = await get(db, 'manifest', 'active');
-  const descriptor = file ? browserRelease : await (await getSite('install')).json();
+  const fromCloud = cloudResources && !file;
+  const activeKey = fromCloud ? cloudManifest : 'active';
+  const current = await get(db, 'manifest', activeKey);
+  const descriptor = file ? fileDescriptor :
+    await (await (fromCloud ? getCloud('install.json') : getSite('install'))).json();
   check(hashPattern.test(descriptor.hash) && Array.isArray(descriptor.chunks) &&
     descriptor.chunks.length > 0 && descriptor.chunks.length <= 100 &&
     descriptor.chunks.every(p => hashPattern.test(p.sha256) && Number.isSafeInteger(p.size) &&
@@ -133,15 +146,21 @@ async function install(force, file) {
   const parts = [];
   for (const [index, part] of descriptor.chunks.entries()) {
     const step='资源分段 '+(index+1)+' / '+descriptor.chunks.length;
-    const stats=()=>({loaded,total:descriptor.size,downloaded});
+    const stats=()=>({loaded,total:descriptor.size,downloaded,fromCloud});
     progress('准备'+step,stats());
     let stored;
     try {
-      stored=await verifiedPart(db,part);
+      stored=redownload?null:await verifiedPart(db,part);
       if (!stored) {
-        const offset=index*descriptor.chunkSize;
-        const data=file ? await file.slice(offset,offset+part.size).arrayBuffer() :
-          await (await getSite('install/'+descriptor.hash+'/'+index)).arrayBuffer();
+        let data;
+        if (file) {
+          const offset=index*descriptor.chunkSize;
+          data=await file.slice(offset,offset+part.size).arrayBuffer();
+        } else if (fromCloud) {
+          data=await (await getCloud('parts/'+part.sha256+'.bin')).arrayBuffer();
+        } else {
+          data=await (await getSite('install/'+descriptor.hash+'/'+index)).arrayBuffer();
+        }
         downloaded+=data.byteLength;
         check(data.byteLength===part.size && await sha(data)===part.sha256,'下载摘要不符。');
         await cachePut(db,'blobs','part:'+part.sha256,data);
@@ -199,51 +218,67 @@ async function install(force, file) {
       catch(error) { throw new Error(group+'回读失败。'+error.message); }
       checked+=chunk.reduce((sum,p)=>sum+p[2],0);
       if(i===0 || i+16>=list.length || Date.now()-last>150) {
-        progress('回读校验 · '+group,{loaded,total:descriptor.size,downloaded,group,checked,groupBytes:total});
+        progress('回读校验 · '+group,{loaded,total:descriptor.size,downloaded,fromCloud,group,checked,groupBytes:total});
         last=Date.now();
       }
     }
     verifiedGroups[group]=total;
   }
-  const next={...manifest,chunks:descriptor.chunks,complete:true,checkedAt:new Date().toISOString(),verifiedGroups};
+  const next={...manifest,chunks:descriptor.chunks,complete:true,checkedAt:new Date().toISOString(),verifiedGroups,
+    resourceSource:fromCloud?'cloud':file?'file':'local'};
   await transaction(db, ['manifest'], 'readwrite', (tx,set,fail) => {
     const store = tx.objectStore('manifest');
-    const req = store.get('active');
+    const req = store.get(activeKey);
     req.onsuccess = () => {
       if (req.result?.hash !== current?.hash && req.result?.hash !== next.hash)
         return fail(new Error('另一页面已更新资料，请重新打开。'));
-      if (req.result?.complete && req.result.hash !== next.hash) store.put(req.result, 'previous');
-      store.put(next, 'active');
+      if (req.result?.complete && req.result.hash !== next.hash)
+        store.put(req.result, fromCloud?'public-previous':'previous');
+      store.put(next, activeKey);
     };
   });
   segmentCache.clear();
-  progress('全部学习资料已写入并通过回读校验',{loaded,total:descriptor.size,downloaded,done:true});
+  progress('全部学习资料已写入并通过回读校验',{loaded,total:descriptor.size,downloaded,fromCloud,done:true});
   return next;
 }
 
-export function refreshResources(force = false, background = false) {
+export function refreshResources(force = false, background = false, redownload = false) {
+  const level = redownload ? 2 : force ? 1 : 0;
   if (manifestRequest) {
-    if (force && !manifestChecksAll) {
-      return manifestRequest.then(()=>refreshResources(true,background));
+    if (level > manifestCheckLevel) {
+      return manifestRequest.catch(()=>{}).then(()=>refreshResources(force,background,redownload));
     }
     return manifestRequest;
   }
-  manifestChecksAll=force;
-  manifestRequest=(navigator.locks ? navigator.locks.request('ryan-install',()=>install(force)) : install(force))
+  manifestCheckLevel=level;
+  const run = () => install(force, undefined, redownload);
+  manifestRequest=(navigator.locks ? navigator.locks.request('ryan-install',run) : run())
     .catch(error=>{if (!background) progress('资源准备未完成。'+error.message);throw error;})
-    .finally(()=>{manifestRequest=undefined;manifestChecksAll=false;});
+    .finally(()=>{manifestRequest=undefined;manifestCheckLevel=0;});
   return manifestRequest;
 }
 
-export function importStudyResources(file) {
+export async function importStudyResources(file) {
   check(publicWorkspace,'此版本从本机安装包提供资料。');
-  check(file.size===browserRelease.size,'文件大小与当前资源版本不符。请选用授权的 .ryanstudy 文件。');
-  return navigator.locks ? navigator.locks.request('ryan-install',()=>install(true,file)) : install(true,file);
+  const descriptor = [browserRelease, ...compatibleBrowserReleases].find(release => file.size === release.size);
+  check(descriptor,'此资源文件与受支持的安装包版本不符。请选择授权的 .ryanstudy 文件。');
+  const [part, position, size, digest] = descriptor.manifest;
+  const offset = part * descriptor.chunkSize + position;
+  const manifest = await file.slice(offset, offset + size).arrayBuffer();
+  check(await sha(manifest) === digest,'此资源文件的安装清单校验失败。');
+  const run = () => install(true,file,false,descriptor);
+  return navigator.locks ? navigator.locks.request('ryan-install',run) : run();
 }
 
 export async function activeResources() {
-  const local = await get(await resources(), 'manifest', 'active');
-  return local?.complete ? local : publicWorkspace ? null : await refreshResources();
+  const db = await resources();
+  const local = await get(db, 'manifest', 'active');
+  if (local?.complete) return local;
+  if (!publicWorkspace) return refreshResources();
+  const downloaded = await get(db, 'manifest', cloudManifest);
+  if (downloaded?.complete) return downloaded;
+  if (!cloudResources || !navigator.onLine) return null;
+  return refreshResources(false).catch(() => null);
 }
 
 const segmentCache = new Map();
@@ -266,12 +301,13 @@ async function fetchBlob(active, pointer, allowRepair = true) {
     }
   }
   segmentCache.delete(part.sha256);
-  if (allowRepair && !publicWorkspace && (localPackage || navigator.onLine)) {
+  if (allowRepair && (active.resourceSource === 'cloud' ? cloudResources && navigator.onLine :
+      !publicWorkspace && (localPackage || navigator.onLine))) {
     const repaired=await refreshResources(true);
     check(repaired.hash===active.hash,'已安装新版资料，请重新打开当前页面。');
     return fetchBlob(repaired,pointer,false);
   }
-  throw new Error(publicWorkspace?'本机资料缺失或损坏。请在设置重新选择私人资源文件。':localPackage ? '本机资料缺失或损坏。请启动本机安装程序后重试。' :
+  throw new Error(publicWorkspace && active.resourceSource !== 'cloud'?'本机资料缺失或损坏。请在设置重新选择私人资源文件。':localPackage ? '本机资料缺失或损坏。请启动本机安装程序后重试。' :
     '本机资料缺失或损坏。恢复网络后可自动修复。');
 }
 
@@ -317,10 +353,26 @@ export async function* searchPrompts(active, ids) {
 
 export async function offlineStatus() {
   const db = await resources();
-  const active = await get(db, 'manifest', 'active');
+  const active = await get(db, 'manifest', 'active') || await get(db, 'manifest', cloudManifest);
   if (!active?.complete) return false;
   for (const part of active.chunks) if (!await verifiedPart(db, part)) return false;
   return active.checkedAt;
+}
+
+export async function resourceOverview() {
+  const db = await resources();
+  const downloaded = await get(db, 'manifest', cloudManifest);
+  const bytes = await transaction(db, ['blobs'], 'readonly', (tx, set) => {
+    let total = 0;
+    const cursor = tx.objectStore('blobs').openCursor();
+    cursor.onsuccess = () => {
+      const row = cursor.result;
+      if (!row) return set(total);
+      total += row.value.byteLength || 0;
+      row.continue();
+    };
+  });
+  return {bytes, cloudBytes: downloaded?.chunks.reduce((sum, part) => sum + part.size, 0)};
 }
 
 const eventTypes = new Set(['submit', 'submit-assisted', 'view', 'self', 'formula', 'resume', 'draft', 'review', 'settings','session','finish','deck','photo']);
