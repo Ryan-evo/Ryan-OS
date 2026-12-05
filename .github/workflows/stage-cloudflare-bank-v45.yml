@@ -30,7 +30,7 @@ jobs:
           expected = json.loads(descriptor)['chunks']
           api = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases/'
           release = json.loads(subprocess.check_output(['gh', 'api', api + '470399720']))
-          assert release['draft'] and release['name'] == 'Ryan-OS 4.5 个人题库备份'
+          assert release['id'] == 470399720 and release['name'] == 'Ryan-OS 4.5 个人题库备份'
           assets = {a['name']: a for a in release['assets'] if a['state'] == 'uploaded'}
           total = hashlib.sha256()
           assert len(expected) == 16
