@@ -1,6 +1,6 @@
 import {entryCompleted,entryQuantity,entryTitle} from './task-rules.mjs';
 import {questionEditPage} from './question-edit.mjs';
-import {legacyExamPage} from './legacy-exams.mjs';
+import {hasLegacyExams,legacyExamPage} from './legacy-exams.mjs';
 import {publicHistory,publicHome,publicMathDirectory,publicPractice} from './public-study.mjs';
 import {hasPersonalSession,personalSync,signInPersonal} from './personal-sync.mjs';
 import {roundPage,pastPapersPage} from './math-extras.mjs';
@@ -347,7 +347,7 @@ function subjectCard(title, symbol, count, tagline, path, color) {
       count != null && el('small', {}, count))], path, {}, `subject-card ${color}`);
 }
 
-function home(ctx) {
+async function home(ctx) {
   const counts=ctx.active?.counts;
   const state=planningState(ctx.events),today=dateOf();
   const recent=ctx.events.filter(e=>['view','submit','submit-assisted','formula','resume','draft','session','photo'].includes(e.type))
@@ -384,7 +384,7 @@ function home(ctx) {
     rowLink('学习记录','/history'),localPackage && rowLink('个人题库','/question-edit'),
   ]));
   const resources=section('教材与真题',rows([
-    rowLink('经济学教材','/econ'),rowLink('上海插班生真题','/past-papers'),localPackage && rowLink('考研原卷','/legacy-exams'),
+    rowLink('经济学教材','/econ'),rowLink('上海插班生真题','/past-papers'),(await hasLegacyExams(ctx.active)) && rowLink('考研原卷','/legacy-exams'),
     rowLink('公式记忆卡','/formulas'),rowLink('离线资料与备份','/settings',ctx.active?.complete?'学习资料已安装':'查看本机状态'),
   ]));
   return el('div',{class:'home desk-home'},hero,
@@ -424,7 +424,7 @@ async function page(ctx, path, query) {
   if (route === 'rewards' || route === 'dogs') return rewardsPage(ctx);
   if (route==='round') return roundPage(ctx);
   if (localPackage && route==='question-edit')return questionEditPage(ctx,a,b,query.get('mode'));
-  if (localPackage && route==='legacy-exams')return legacyExamPage(ctx,a,b);
+  if (route==='legacy-exams')return legacyExamPage(ctx,a,b);
   if (route==='past-papers') return pastPapersPage(ctx,a,query.get('focus'));
   if (route==='search') return searchPage(ctx,query);
   if (route==='progress') return progressPage(ctx);

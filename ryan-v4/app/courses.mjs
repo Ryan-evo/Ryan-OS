@@ -1,4 +1,5 @@
 import { readResource } from './storage.mjs';
+import { hasLegacyExams } from './legacy-exams.mjs';
 import { button, crumbs, definition, el, formula, heading, kindNames, link, message, modules, rowLink, rows,
   section, textMath, values } from './ui.mjs';
 
@@ -112,7 +113,7 @@ export async function mathCourse(ctx, id) {
     return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${leafCount(topics)} 个叶级考点`,
       el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
         link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'),
-        document.documentElement.dataset.local==='true' && link('考研原卷','/legacy-exams',{},'button'))),
+        (await hasLegacyExams(ctx.active)) && link('考研原卷','/legacy-exams',{},'button'))),
       el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
         section('按原书学习',shelves,archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
           '/questions/math',{scope:'outside-syllabus',title:'超纲归档'}),
