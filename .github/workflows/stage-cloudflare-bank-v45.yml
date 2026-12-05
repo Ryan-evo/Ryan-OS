@@ -41,7 +41,7 @@ jobs:
               assert asset['size'] == chunk['size'] and asset['digest'] == 'sha256:' + digest
               target = root / 'parts' / name
               with target.open('wb') as out:
-                  subprocess.run(['gh', 'api', api + 'assets/' + str(asset['id']), '-H', 'Accept: application/octet-stream'], stdout=out, check=True)
+                  subprocess.run(['gh', 'api', api + 'assets/' + str(asset['id']), '-H', 'Accept: application/octet-stream', '--allow-escape-sequences'], stdout=out, check=True)
               data = target.read_bytes()
               assert len(data) == chunk['size'] and hashlib.sha256(data).hexdigest() == digest
               total.update(data)
