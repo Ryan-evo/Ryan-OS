@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import shutil
@@ -82,15 +83,20 @@ def public_resource_files(directory):
     return files
 
 
-def build(out, hosted=False, local=False, public=False, public_resources=None):
+def build(out, hosted=False, local=False, public=False, public_resources=None, personal_project='', personal_key=''):
     if out.exists():
         raise SystemExit('Use a new empty public build directory.')
     if public_resources and (not public or hosted or local):
         raise SystemExit('Static resource publication requires a standalone public build.')
+    personal = bool(personal_project or personal_key)
+    if personal and (not public or public_resources or hosted or local or
+                     not re.fullmatch(r'https://[a-z0-9]{20}\.supabase\.co', personal_project) or
+                     not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+', personal_key)):
+        raise SystemExit('Personal sync needs a Supabase project URL and a browser publishable key only.')
     resources = public_resource_files(public_resources) if public_resources else {}
     css = (SOURCE / 'vendor/katex/katex.min.css').read_text()
     fonts = sorted(set(re.findall(r'url\((fonts/[\w.-]+)\)', css)))
-    filenames = FILES + [f'vendor/katex/{f}' for f in fonts]
+    filenames = FILES + ['personal-sync.mjs'] + [f'vendor/katex/{f}' for f in fonts]
     lock = json.loads((ROOT / 'dependencies.lock.json').read_text())['katex']
     vendored = {n for n in filenames if n.startswith('vendor/')}
     if vendored != lock['files'].keys() or any(sha((SOURCE / n).read_bytes()) != lock['files'][n] for n in vendored):
@@ -118,6 +124,10 @@ def build(out, hosted=False, local=False, public=False, public_resources=None):
     if public:
         index = out / 'index.html'
         index.write_text(index.read_text().replace('<html lang="zh-CN"', '<html lang="zh-CN" data-public="true"'))
+        if personal:
+            attrs = f'data-personal-project="{personal_project}" data-personal-key="{personal_key}"'
+            index.write_text(index.read_text().replace('data-public="true"', f'data-public="true" {attrs}')
+                             .replace("connect-src 'none'", f"connect-src {personal_project}"))
         if resources:
             index.write_text(index.read_text().replace('data-public="true"', 'data-public="true" data-public-resources="true"')
                              .replace("connect-src 'none'", "connect-src 'self'"))
@@ -166,4 +176,6 @@ if __name__ == '__main__':
     parser.add_argument('--public', action='store_true')
     parser.add_argument('--public-resources', type=Path, help='Approved static shard release directory')
     args = parser.parse_args()
-    build(args.out, public=args.public, public_resources=args.public_resources)
+    build(args.out, public=args.public, public_resources=args.public_resources,
+          personal_project=os.environ.get('RYAN_PERSONAL_PROJECT_URL', ''),
+          personal_key=os.environ.get('RYAN_PERSONAL_PUBLISHABLE_KEY', ''))

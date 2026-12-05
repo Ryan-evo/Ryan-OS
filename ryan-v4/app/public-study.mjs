@@ -1,6 +1,7 @@
 import {button,el,heading,link,message,rows,rowLink,section,textMath} from './ui.mjs';
 import {recordEvent} from './storage.mjs';
 import {companionCard} from './companion.mjs';
+import {personalSync} from './personal-sync.mjs';
 
 import {topics} from './public-questions.mjs';
 import {stages} from './public-math-directory.mjs';
@@ -14,6 +15,7 @@ export function publicHome(ctx){
       link([el('span',{class:'subject-symbol','aria-hidden':'true'},icons[id]),
         el('div',{class:'subject-copy'},el('h3',{},t.title),el('p',{},t.name))],'/'+id,{},'subject-card '+colors[id])))),
     el('div',{class:'day-grid'},el('section',{class:'day-panel'},el('h2',{},'我的学习'),rows([
+      personalSync && rowLink('同步个人完整题库','/settings'),
       rowLink('安排学习','/plan'),rowLink('学习记录','/history'),rowLink('学习备份','/settings'),
     ])),companionCard(ctx.events,undefined,true)),
     section('公开离线资料',el('p',{class:'muted'},'高数知识点目录和三科原创练习随本站加载。首次联网缓存后可离线浏览和作答。'),

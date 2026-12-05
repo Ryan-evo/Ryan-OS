@@ -1,9 +1,10 @@
 import {browserRelease, compatibleBrowserReleases} from './browser-release.mjs';
+import {hasPersonalSession, personalSync, readPersonalResource} from './personal-sync.mjs';
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const hashPattern = /^[a-f0-9]{64}$/;
 const publicWorkspace = document.documentElement.dataset.public === 'true';
-export const cloudResources = publicWorkspace && document.documentElement.dataset.publicResources === 'true';
-const cloudManifest = 'public-active';
+export const cloudResources = personalSync || (publicWorkspace && document.documentElement.dataset.publicResources === 'true');
+const cloudManifest = personalSync ? 'personal-active' : 'public-active';
 const studyFormat = publicWorkspace ? 'ryan-os-v4-public-learning' : 'ryan-os-v4-learning';
 // A valid settings record keeps V4's existing database readable by previous releases.
 const restoreMarker = '7767c2a6-ca74-42dd-934f-5231d0bcb7af';
@@ -107,6 +108,7 @@ async function getSite(path) {
 }
 
 async function getCloud(path, cache = 'no-store') {
+  if (personalSync) return readPersonalResource(path);
   const response = await fetch(new URL('./study-resources/' + path, import.meta.url), {
     credentials: 'omit', cache, redirect: 'error', signal: AbortSignal.timeout(20000),
   });
@@ -233,7 +235,7 @@ async function install(force, file, redownload = false, fileDescriptor) {
       if (req.result?.hash !== current?.hash && req.result?.hash !== next.hash)
         return fail(new Error('另一页面已更新资料，请重新打开。'));
       if (req.result?.complete && req.result.hash !== next.hash)
-        store.put(req.result, fromCloud?'public-previous':'previous');
+        store.put(req.result, fromCloud ? cloudManifest + '-previous' : 'previous');
       store.put(next, activeKey);
     };
   });
@@ -272,13 +274,14 @@ export async function importStudyResources(file) {
 
 export async function activeResources() {
   const db = await resources();
+  const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
+  if (personalSync && downloaded?.complete) return downloaded;
   const local = await get(db, 'manifest', 'active');
   if (local?.complete) return local;
   if (!publicWorkspace) return refreshResources();
   if (!cloudResources) return null;
-  const downloaded = await get(db, 'manifest', cloudManifest);
   if (downloaded?.complete) return downloaded;
-  if (!navigator.onLine) return null;
+  if (!navigator.onLine || (personalSync && !hasPersonalSession())) return null;
   return refreshResources(false).catch(() => null);
 }
 
@@ -354,8 +357,8 @@ export async function* searchPrompts(active, ids) {
 
 export async function offlineStatus() {
   const db = await resources();
-  const active = await get(db, 'manifest', 'active') ||
-    (cloudResources && await get(db, 'manifest', cloudManifest));
+  const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
+  const active = (personalSync && downloaded) || await get(db, 'manifest', 'active') || downloaded;
   if (!active?.complete) return false;
   for (const part of active.chunks) if (!await verifiedPart(db, part)) return false;
   return active.checkedAt;

@@ -25,6 +25,9 @@ jobs:
         run: python3 ryan-v4/deploy/hydrate-katex.py
       - name: Build the public-only PWA
         run: python3 ryan-v4/scripts/build.py --public --out dist
+        env:
+          RYAN_PERSONAL_PROJECT_URL: ${{ vars.RYAN_PERSONAL_PROJECT_URL }}
+          RYAN_PERSONAL_PUBLISHABLE_KEY: ${{ vars.RYAN_PERSONAL_PUBLISHABLE_KEY }}
       - name: Verify export boundary
         run: |
           test -f dist/index.html

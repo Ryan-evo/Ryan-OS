@@ -2,6 +2,7 @@ import {entryCompleted,entryQuantity,entryTitle} from './task-rules.mjs';
 import {questionEditPage} from './question-edit.mjs';
 import {legacyExamPage} from './legacy-exams.mjs';
 import {publicHistory,publicHome,publicMathDirectory,publicPractice} from './public-study.mjs';
+import {hasPersonalSession,personalSync,signInPersonal} from './personal-sync.mjs';
 import {roundPage,pastPapersPage} from './math-extras.mjs';
 import {searchPage} from './search.mjs';
 import {attemptPage,progressPage} from './progress.mjs';
@@ -144,21 +145,49 @@ function setupFileInput(text, accept, handler) {
   return { input, label };
 }
 
+function personalLogin() {
+  const status=el('p',{role:'status'});
+  const email=el('input',{type:'email',autocomplete:'username',required:true});
+  const password=el('input',{type:'password',autocomplete:'current-password',required:true});
+  const submit=el('button',{type:'submit',class:'button primary'},'登录并同步个人题库');
+  const form=el('form',{},el('div',{class:'training-filters'},
+    el('label',{},'个人账号邮箱',email),el('label',{},'密码',password)),submit,status);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    submit.disabled=true;
+    try {
+      status.textContent='正在验证个人账号…';
+      const signingIn=signInPersonal(email.value.trim(),password.value);
+      password.value='';
+      await signingIn;
+      status.textContent='正在下载和校验个人题库…';
+      await refreshResources();
+      await navigate();
+    } catch(error) {
+      status.textContent=error.message;
+    } finally {
+      submit.disabled=false;
+    }
+  });
+  return form;
+}
+
 async function settings() {
   const offline = el('p',{class:'muted',role:'status'});
   const installResult=el('p',{role:'status',class:'install-result'});
   async function updateCloud(force, redownload = false) {
     if (redownload && !window.confirm('重新下载全部公开资源？这会使用网络流量。')) return;
     const previousHash = installed?.hash;
-    installResult.textContent = '正在检查公开学习资源…';
+    const label = personalSync ? '个人' : '公开';
+    installResult.textContent = '正在检查'+label+'学习资源…';
     try {
       const next = await refreshResources(force,false,redownload);
       cloudUpdateStatus = next.hash === previousHash ? '已是最新版本' : '新版本已准备就绪';
       lastCheck = Date.now();
       if (installed?.resourceSource !== 'file' && (!installed || installed.resourceSource === 'cloud')) await navigate();
       const status = document.querySelector('.install-result');
-      if (status) status.textContent = force ? '公开资源已通过完整性校验。' :
-        next.hash === previousHash ? '公开资源已是最新版本。' : '公开资源已准备就绪。';
+      if (status) status.textContent = force ? label+'资源已通过完整性校验。' :
+        next.hash === previousHash ? label+'资源已是最新版本。' : label+'资源已准备就绪。';
     } catch (error) {
       installResult.textContent = error.message;
     }
@@ -279,7 +308,9 @@ async function settings() {
       el('div', { class: 'actions' }, exportButton, backupInput.label, undo), backupStatus)),
     publicWorkspace && section('学习资源', el('div',{class:'settings-card'},
       el('p',{},installed?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章。':
+        personalSync?'登录一次后，本设备自动下载完整个人资料。':
         cloudResources?'联网后自动安装公开资源。':'三科原创练习可以直接使用。私人备用包可在这里恢复。'),
+      personalSync && (!hasPersonalSession() || !installed) && personalLogin(),
       installed && el('p',{class:'muted'},'高等数学 '+installed.counts.modules.math+' · 经济学 '+(installed.counts.modules.economics_choice+installed.counts.modules.economics_definition)+' · 英语 '+(installed.counts.modules.word_bank+installed.counts.modules.careful_reading)+' 道题'),
       el('ul',{},
         el('li',{},'网站版本 '+(document.documentElement.dataset.version || '未记录')),
@@ -290,10 +321,15 @@ async function settings() {
           ' 道 · 已有题目的叶级考点 '+classification.coveredLeaves+' / '+classification.leaves : '精准分类进度待接入'),
         el('li',{},installed?.checkedAt ? '最近完整校验 '+new Date(installed.checkedAt).toLocaleString('zh-CN') : '离线资源尚未完整校验'),
         cloudResources && el('li',{},cloudUpdateStatus || (navigator.onLine?'联网时自动检查更新':'离线，联网后检查更新'))),
-      el('div',{class:'actions'},browserInstall.label,cloudResources && button('检查更新',()=>updateCloud(false)),
-        cloudResources && button('校验或修复公开资源',()=>updateCloud(true)),(installed || !cloudResources) && update,
-        cloudResources && button('重新下载公开资源',()=>updateCloud(true,true)),
-        installed && link('打开学习中心','/',{},'button primary')),installResult,offline)),
+      el('div',{class:'actions'},!personalSync && browserInstall.label,cloudResources && (!personalSync || hasPersonalSession()) &&
+        button('检查更新',()=>updateCloud(false)),
+        cloudResources && (!personalSync || hasPersonalSession()) &&
+        button(personalSync?'校验或修复个人资源':'校验或修复公开资源',()=>updateCloud(true)),
+        (installed || !cloudResources) && update,
+        cloudResources && !personalSync && button('重新下载公开资源',()=>updateCloud(true,true)),
+        installed && link('打开学习中心','/',{},'button primary')),
+      personalSync && el('details',{},el('summary',{},'从备用安装包恢复'),browserInstall.label),
+      installResult,offline)),
     !publicWorkspace && section('离线学习', el('div', { class: 'settings-card' }, update, button('检查更新或修复资料', async () => {
         try {
           await refreshResources(true);
