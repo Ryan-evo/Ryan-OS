@@ -190,7 +190,9 @@ async function settings() {
       }
       offline.textContent = '正在检查离线网页…';
       const shell = await checkOfflineShell();
-      offline.textContent = shell.ready ? '完整离线学习已就绪。三科、双教材、答案与图形均已校验。' : shell.message;
+      offline.textContent = shell.ready ? (installed?.publicMathSimulation
+        ? '华理插班生模拟题库已可离线使用。题图与解析均已校验。'
+        : '完整离线学习已就绪。三科、双教材、答案与图形均已校验。') : shell.message;
       if (shell.ready) installation.hidden = true;
     } catch (error) {
       offline.textContent = '无法检查离线状态。' + error.message;
@@ -378,6 +380,11 @@ async function page(ctx, path, query) {
   const [route, a, b, c] = path;
   if (publicWorkspace && route==='math-directory')return publicMathDirectory();
   if (publicWorkspace && route==='demo' && ['math','econ','english'].includes(a))return publicPractice(ctx,a);
+  if (publicWorkspace && route==='demo-history')return publicHistory(ctx);
+  if (publicWorkspace && ctx.active?.publicMathSimulation){
+    if (!route) return publicHome(ctx);
+    if (['econ','english'].includes(route)) return publicPractice(ctx,route);
+  }
   if (publicWorkspace && !ctx.active){
     if (!route) return publicHome(ctx);
     if (route==='history')return publicHistory(ctx);
