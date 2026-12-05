@@ -29,6 +29,8 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE);
     await cache.addAll([...URLS.keys()].map(url => new Request(url, {cache:'reload'})));
     if (!await verify(cache)) throw new Error('应用文件回读校验失败');
+    // Publish the verified shell even when an older tab stays open.
+    await self.skipWaiting();
   })());
 });
 

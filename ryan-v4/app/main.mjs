@@ -29,7 +29,7 @@ let sequence = 0;
 let renderedHash = '';
 let installed;
 const serviceWorkers = navigator.serviceWorker;
-const shellRegistration = serviceWorkers?.register('./sw.js', { scope: './' })
+const shellRegistration = serviceWorkers?.register('./sw.js', { scope: './', updateViaCache: 'none' })
   .then(() => ({}), error => ({ error }));
 const catalogCache = new Map();
 
