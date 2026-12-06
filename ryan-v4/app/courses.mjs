@@ -146,7 +146,13 @@ export async function mathCourse(ctx, id, query) {
   if (id && !stage) return message('这个知识点不在当前目录中。', 'warn');
   if (!stage) {
     const originalShelf = await legacyExamShelf(ctx.active);
-    const directory = mathList('学习阶段', withCounts(stages), s =>
+    const completeStages = withCounts(stages).map(stage => {
+      const ids=new Set();
+      for(const topic of stage.chapters.flatMap(c=>c.topics))
+        for(const ref of mathStageReferences(topic.id,ctx.active?.hash,books)) ids.add(ref.id);
+      return {...stage,count:stage.count+ids.size};
+    });
+    const directory = mathList('学习阶段', completeStages, s =>
       `${leafCount(s.chapters.flatMap(c => c.topics))} 个知识点`, '/math');
     const sources = [...new Set(books.map(q => q.source_bank).filter(Boolean))];
     const shelves = sources.map(source => {

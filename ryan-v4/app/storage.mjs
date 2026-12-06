@@ -372,13 +372,22 @@ export function pausePublicDownload() {
   if (publicDownload) publicDownload.paused = true;
 }
 
+// If the user explicitly downloads a newer public pack, it must not stay
+// hidden behind an older imported pack. Never delete either complete copy.
+function selectCompleteManifest(local, downloaded) {
+  if (personalSync && downloaded?.complete) return downloaded;
+  if (!local?.complete) return downloaded?.complete ? downloaded : null;
+  if (publicOnline && downloaded?.complete && local.hash !== downloaded.hash &&
+      Date.parse(downloaded.checkedAt) > (Date.parse(local.checkedAt) || 0)) return downloaded;
+  return local;
+}
+
 export async function activeResources(allowOnline = true) {
   const readInstalled = async () => {
     const db = await resources();
     const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
-    if (personalSync && downloaded?.complete) return downloaded;
     const local = await get(db, 'manifest', 'active');
-    return local?.complete ? local : downloaded?.complete ? downloaded : null;
+    return selectCompleteManifest(local, downloaded);
   };
   const installed = publicOnline ? await readInstalled().catch(() => null) : await readInstalled();
   if (installed) return installed;
@@ -597,7 +606,7 @@ export async function offlineStatus() {
   const db = await resources();
   const downloaded = cloudResources && await get(db, 'manifest', cloudManifest);
   const local = await get(db, 'manifest', 'active');
-  const active = personalSync && downloaded?.complete ? downloaded : local?.complete ? local : downloaded;
+  const active = selectCompleteManifest(local, downloaded);
   if (!active?.complete) return false;
   for (const part of active.chunks) if (!await verifiedPart(db, part)) return false;
   return active.checkedAt;

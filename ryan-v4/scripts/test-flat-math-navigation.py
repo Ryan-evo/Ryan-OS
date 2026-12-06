@@ -39,6 +39,6 @@ with sync_playwright() as pw:
                 expect(main.get_by_role('heading',name='学习阶段')).to_be_visible()
             page.goto(base+'#/math/huali.math.c11')
             expect(main.locator('.math-stage-directory a.directory-row')).to_have_count(8)
-            expect(page.locator('html')).to_have_attribute('data-release','v1.1.8.17')
+            expect(page.locator('html')).to_have_attribute('data-release','v1.1.8.18')
             ctx.close()
     browser.close()
