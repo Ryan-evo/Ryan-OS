@@ -17,6 +17,9 @@ with sync_playwright() as pw:
             expect(math).to_contain_text('2,721 题',timeout=20000)
             expect(main.get_by_role('link',name='经济学',exact=False)).to_contain_text('607 题')
             expect(main.get_by_role('link',name='英语',exact=False)).to_contain_text('1,365 题')
+            expect(main.locator('[data-subject-totals]')).to_have_text('4,693 道题 · 206 篇文章')
+            cards=main.locator('.subject-card small').all_text_contents()
+            assert sum(int(c.split(' ')[0].replace(',','')) for c in cards)==4693
             math.click()
             expect(main.get_by_role('heading',name='高等数学',exact=True)).to_be_visible(timeout=30000)
             page.goto(base+'#/math-audit-archive') # Archived bookmarks remain valid.

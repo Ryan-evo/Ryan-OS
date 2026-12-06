@@ -510,6 +510,10 @@ async function home(ctx) {
     (!ctx.active || ctx.active.hash === '83c42fc92a947cc9d8abccc62f828da4f3c279b57307c0d2ab5b6f88d88dce97');
   const mathTotal = counts?.modules.math == null ? null :
     counts.modules.math + (auditedMathBank ? 857 + 78 : 0);
+  const economicsTotal = counts ? counts.modules.economics_choice + counts.modules.economics_definition : null;
+  const englishTotal = counts ? counts.modules.word_bank + counts.modules.careful_reading : null;
+  const displayedQuestionTotal = mathTotal == null ? null : mathTotal + economicsTotal + englishTotal;
+  const questionLabel = n => n == null ? null : n.toLocaleString('zh-CN')+' 题';
   const {reviews,settings}=planningState(ctx.events),today=dateOf();
   const quick=link('快速开始','/questions/math',{},'button primary');
   const weekDate=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date());
@@ -517,10 +521,10 @@ async function home(ctx) {
     el('div',{},el('p',{class:'desk-date'},weekDate),el('h1',{},'Ryan-OS'),el('p',{class:'desk-intro'},'2027 华东理工大学插班生 · 市场营销')),
     el('div',{class:'actions'},quick,link('搜题','/search',{},'button')));
   const cards=el('div',{class:'subject-grid'},
-    subjectCard('高等数学','∫',mathTotal == null ? null : mathTotal.toLocaleString('zh-CN')+' 题','考纲章节与公式卡','/math','math'),
-    subjectCard('经济学','¥',counts && (counts.modules.economics_choice+counts.modules.economics_definition).toLocaleString()+' 题',
+    subjectCard('高等数学','∫',questionLabel(mathTotal),'考纲章节与公式卡','/math','math'),
+    subjectCard('经济学','¥',questionLabel(economicsTotal),
       '微观、宏观与教材','/econ','econ'),
-    subjectCard('英语','Aa',counts && (counts.modules.word_bank+counts.modules.careful_reading).toLocaleString()+' 题',
+    subjectCard('英语','Aa',questionLabel(englishTotal),
       '六级阅读与选词填空','/english','english'));
   const due=Object.values(reviews).filter(r=>nextSlot(r)?.date<=today).length;
   const study=section('学习与复习',rows([
@@ -532,7 +536,8 @@ async function home(ctx) {
   return el('div',{class:'home desk-home'},hero,
     el('section',{class:'section subjects'},
       el('div',{class:'section-title'},el('h2',{},'我的学科'),
-        counts && el('span',{class:'muted'},counts.questions.toLocaleString('zh-CN')+' 道题 · '+counts.passages+' 篇文章')),cards),
+        displayedQuestionTotal != null && el('span',{class:'muted','data-subject-totals':''},
+          displayedQuestionTotal.toLocaleString('zh-CN')+' 道题 · '+counts.passages.toLocaleString('zh-CN')+' 篇文章')),cards),
     study,settings.settings.reminderEnabled && settings.settings.reminderText &&
       el('p',{class:'muted'},settings.settings.reminderText),
     el('div',{class:'actions'},
