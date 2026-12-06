@@ -6,9 +6,10 @@
 
 ## 版本
 
-- [v1.0 · CLASSIC 原版](https://github.com/Ryan-evo/Ryan-OS/releases/tag/ryan-os-classic)
+- [v1.0 · CLASSIC 原版](https://github.com/Ryan-evo/Ryan-OS/releases/tag/ryan-os-classic)（Cloudflare 当前版本）
 - [v1.1 · 按需加载版](https://github.com/Ryan-evo/Ryan-OS/tree/v1.1)（保留作回退）
 
-- [v1.2 · 快速开始](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.2)（Cloudflare 当前版本）
+- [v1.2 · 快速开始](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.2)（历史版本）
 
-- [v1.3 · 先选知识点，再选题](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.3)（GitHub Pages 当前版本）
+- [v1.3 · 先选知识点，再选题](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.3)（GitHub Pages 回退点）
+- [v1.4 · 连续学习](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.4)（GitHub Pages 当前版本）
