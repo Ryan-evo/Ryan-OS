@@ -18,6 +18,7 @@ on:
           - v1.1.8.6
           - v1.1.8.7
           - v1.1.8.8
+          - v1.1.8.21
           - v1.1.8.20
           - v1.1.8.19
           - v1.1.8.18
@@ -53,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.REVIEWED_RELEASE == 'v1.1.8.20' && '8d5ca8b2239e4e87cc9f89e060545af28b0bb4a8' || env.REVIEWED_RELEASE == 'v1.1.8.19' && 'e745e224aea5a1bd8f144e04e166f655c419ee30' || env.REVIEWED_RELEASE == 'v1.1.8.18' && 'ee868a3b59d85291859ea8b5017ac2ac5123a7f8' || env.REVIEWED_RELEASE == 'v1.1.8.17' && '4c01a8fc4a02a36f8ec22f9c2fa28f6987ba4629' || env.REVIEWED_RELEASE == 'v1.1.8.16' && '93d0f3b89bb3cd359608d1b3b4c5e94f8f4776d0' || env.REVIEWED_RELEASE == 'v1.1.8.15' && 'bc9b96db083e517c0b461cb42e1ddf2f06514f27' || env.REVIEWED_RELEASE == 'v1.1.8.14' && 'cc1cb966eed7e190fada005ae4d470af611ef0e5' || env.REVIEWED_RELEASE == 'v1.1.8.10' && '4cc4762068f2147d2bf645f9c8db05c7b780ec89' || env.REVIEWED_RELEASE == 'v1.1.8.9' && '19e6ad0cbdd8436f52c7b36af8ceabac459ea1bf' || env.REVIEWED_RELEASE == 'v1.1.8.8' && '27f5fd4f5219e54f47be472ddac3d1838fa0c073' || env.REVIEWED_RELEASE == 'v1.1.8.7' && '08f0cb163cf865549d59778cf155079058c6302b' || env.REVIEWED_RELEASE == 'v1.1.8.6' && '746d4f2e5703cca624f85f9a0c9206a74ef6453a' || env.REVIEWED_RELEASE == 'v1.1.8.5' && 'fb94836975506fcf61b1ab105d65592c9fe66659' || env.REVIEWED_RELEASE == 'v1.1.8.4' && 'ffddfecabc10a8f729e5671b20136799ebec3405' || env.REVIEWED_RELEASE == 'v1.1.8.3' && '748e910a0b6ab39a288bf6e0318cf1e2bda14759' || env.REVIEWED_RELEASE == 'v1.1.8.2' && '278b5645f664829b883f0be543c426a775fc3569' || env.REVIEWED_RELEASE == 'v1.1.8.1' && 'becbf20d3e6af65c7c53fa18f59d58314a00bf4e' || env.REVIEWED_RELEASE == 'v1.1.8' && '46f1a559e7673b3ad52c04e921e8a9e51a81f109' || env.REVIEWED_RELEASE == 'v1.1.0' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'v1.1.1' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || env.REVIEWED_RELEASE == 'v1.1.5' && 'c9439d631e5ca581c7ce98c1fdc6f33e3de87fe6' || env.REVIEWED_RELEASE == 'v1.1.6' && '6ca47dbbf085cd23674889900a7c3111b0791238' || env.REVIEWED_RELEASE == 'v1.1.7' && '7e65365dd27b7d244f5b79b5650bb7c49c36e0d2' || env.REVIEWED_RELEASE == 'v1.1.7.1' && 'f354a760d2572b6738da65f8f32db50a862f5fb0' || env.REVIEWED_RELEASE == 'v1.1.7.2' && '7b277e5a2cbb8d74337d3e14c8008218f8dc0d45' || env.REVIEWED_RELEASE == 'v1.1.7.3' && 'bb8ceb9f0a78e23b7cff5ec47a9f6c5346173405' || '1f736784c2c3d5da42f79159941156fe22eabda9' }}
+          ref: ${{ env.REVIEWED_RELEASE == 'v1.1.8.21' && '6e7bcb1f0916d26b02586bfd547f2bcd549f93ea' || env.REVIEWED_RELEASE == 'v1.1.8.20' && '8d5ca8b2239e4e87cc9f89e060545af28b0bb4a8' || env.REVIEWED_RELEASE == 'v1.1.8.19' && 'e745e224aea5a1bd8f144e04e166f655c419ee30' || env.REVIEWED_RELEASE == 'v1.1.8.18' && 'ee868a3b59d85291859ea8b5017ac2ac5123a7f8' || env.REVIEWED_RELEASE == 'v1.1.8.17' && '4c01a8fc4a02a36f8ec22f9c2fa28f6987ba4629' || env.REVIEWED_RELEASE == 'v1.1.8.16' && '93d0f3b89bb3cd359608d1b3b4c5e94f8f4776d0' || env.REVIEWED_RELEASE == 'v1.1.8.15' && 'bc9b96db083e517c0b461cb42e1ddf2f06514f27' || env.REVIEWED_RELEASE == 'v1.1.8.14' && 'cc1cb966eed7e190fada005ae4d470af611ef0e5' || env.REVIEWED_RELEASE == 'v1.1.8.10' && '4cc4762068f2147d2bf645f9c8db05c7b780ec89' || env.REVIEWED_RELEASE == 'v1.1.8.9' && '19e6ad0cbdd8436f52c7b36af8ceabac459ea1bf' || env.REVIEWED_RELEASE == 'v1.1.8.8' && '27f5fd4f5219e54f47be472ddac3d1838fa0c073' || env.REVIEWED_RELEASE == 'v1.1.8.7' && '08f0cb163cf865549d59778cf155079058c6302b' || env.REVIEWED_RELEASE == 'v1.1.8.6' && '746d4f2e5703cca624f85f9a0c9206a74ef6453a' || env.REVIEWED_RELEASE == 'v1.1.8.5' && 'fb94836975506fcf61b1ab105d65592c9fe66659' || env.REVIEWED_RELEASE == 'v1.1.8.4' && 'ffddfecabc10a8f729e5671b20136799ebec3405' || env.REVIEWED_RELEASE == 'v1.1.8.3' && '748e910a0b6ab39a288bf6e0318cf1e2bda14759' || env.REVIEWED_RELEASE == 'v1.1.8.2' && '278b5645f664829b883f0be543c426a775fc3569' || env.REVIEWED_RELEASE == 'v1.1.8.1' && 'becbf20d3e6af65c7c53fa18f59d58314a00bf4e' || env.REVIEWED_RELEASE == 'v1.1.8' && '46f1a559e7673b3ad52c04e921e8a9e51a81f109' || env.REVIEWED_RELEASE == 'v1.1.0' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'v1.1.1' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || env.REVIEWED_RELEASE == 'v1.1.5' && 'c9439d631e5ca581c7ce98c1fdc6f33e3de87fe6' || env.REVIEWED_RELEASE == 'v1.1.6' && '6ca47dbbf085cd23674889900a7c3111b0791238' || env.REVIEWED_RELEASE == 'v1.1.7' && '7e65365dd27b7d244f5b79b5650bb7c49c36e0d2' || env.REVIEWED_RELEASE == 'v1.1.7.1' && 'f354a760d2572b6738da65f8f32db50a862f5fb0' || env.REVIEWED_RELEASE == 'v1.1.7.2' && '7b277e5a2cbb8d74337d3e14c8008218f8dc0d45' || env.REVIEWED_RELEASE == 'v1.1.7.3' && 'bb8ceb9f0a78e23b7cff5ec47a9f6c5346173405' || '1f736784c2c3d5da42f79159941156fe22eabda9' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -94,6 +95,7 @@ jobs:
             v1.1.8.6) expected=v1.1.8.6 ;;
             v1.1.8.7) expected=v1.1.8.7 ;;
             v1.1.8.8) expected=v1.1.8.8 ;;
+            v1.1.8.21) expected=v1.1.8.21 ;;
             v1.1.8.20) expected=v1.1.8.20 ;;
             v1.1.8.19) expected=v1.1.8.19 ;;
             v1.1.8.18) expected=v1.1.8.18 ;;
@@ -176,6 +178,12 @@ jobs:
           if [ "$REVIEWED_RELEASE" = v1.1.8.17 ]; then python3 ryan-v4/scripts/test-flat-math-navigation.py dist; fi
           if [ "$REVIEWED_RELEASE" = v1.1.8.18 ]; then python3 ryan-v4/scripts/test-flat-math-navigation.py dist && python3 ryan-v4/scripts/test-site-audit.py dist; fi
           if [ "$REVIEWED_RELEASE" = v1.1.8.20 ]; then python3 ryan-v4/scripts/test-flat-math-navigation.py dist && python3 ryan-v4/scripts/test-economics-compact-navigation.py dist; fi
+      - name: Test review checklist and saved progress
+        if: env.REVIEWED_RELEASE == 'v1.1.8.21'
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps --only-shell chromium
+          python3 ryan-v4/scripts/test-math-round-checklist.py dist
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
