@@ -1,3 +1,4 @@
+import { distinctMathTasks, mathTier, mathTiers } from './math-tiers.mjs';
 import {planningState} from './planning.mjs';
 import {reviewStatus,nextSlot} from './review-state.mjs';
 import {dateOf} from './reward-dates.mjs';
@@ -90,12 +91,15 @@ export async function historyPage(ctx, wrongOnly) {
     filters.map(([,c])=>c).filter(c=>c.options.length>1),wrongOnly && el('label',{},dueOnly,' 只看到期错题')),results);
 }
 
-// Training bands group existing source labels. An unlabeled item stays unclassified.
+// Preserve the previous source-label ranks outside the Math module.
 const levels = new Map([
   ['1',1], ['基础',1], ['2',2], ['3',2], ['中',2], ['进阶',2], ['强化',2],
   ['4',3], ['综合',3], ['较难',3], ['拓展',3], ['挑战',3],
 ]);
-function level(q) { return levels.get(String(q.difficulty)) || 0; }
+function level(q) {
+  if (q.module === 'math') return mathTiers.findIndex(band => band.id === mathTier(q).tier) + 1;
+  return levels.get(String(q.difficulty)) || 0;
+}
 function topics(q) {
   return q.mathClassificationStatus ? q.syllabusTopicNames : q.topicName ? [q.topicName] : q.tags || [];
 }
@@ -136,8 +140,9 @@ export async function training(ctx,id) {
   let controls=[],catalog=[],generation=0;
   function labeled(label,control) { return el('label',{},label,control); }
   function matches() {
-    return distinctQuestionTasks(catalog.filter(q=>controls.every(({values,control})=>!control.value || values(q).includes(control.value))
-      && (order.value!=='ascending' || level(q)>0)));
+    const matching = catalog.filter(q=>controls.every(({values,control})=>!control.value || values(q).includes(control.value))
+      && (order.value!=='ascending' || level(q)>0));
+    return subject.value === 'math' ? distinctMathTasks(matching) : distinctQuestionTasks(matching);
   }
   function showCount() {
     const total=matches().length;
@@ -152,7 +157,9 @@ export async function training(ctx,id) {
       if (!chosen.length) return;
       const key=crypto.randomUUID(),route='#/training/'+key;
       await recordEvent('session',key,JSON.stringify({module:subject.value,mode:mode.value,ids:chosen.map(q=>q.id),
-        ordering:order.value,deadline:mode.value==='exam'?Date.now()+Number(minutes.value)*60000:null}),route);
+        ordering:order.value,
+        ...(subject.value==='math' && {mathBand:controls.find(({label})=>label==='难度')?.control.value || null}),
+        deadline:mode.value==='exam'?Date.now()+Number(minutes.value)*60000:null}),route);
       location.hash=route;
     } catch (error) { status.textContent=error.message; }
     finally { start.disabled=!matches().length; }
@@ -162,17 +169,22 @@ export async function training(ctx,id) {
     start.disabled=true;
     const rows=await ctx.catalog(subject.value);
     if(ticket!==generation)return;
+    const math = subject.value==='math';
     catalog=rows.filter(q=>q.kind==='question' && q.submit &&
-      (!q.mathClassificationStatus || q.mathClassificationStatus==='in_scope'));
+      (math ? q.state==='candidate' && (q.mathClassificationStatus ? q.mathClassificationStatus==='in_scope' &&
+        q.syllabusScopeIds?.length : true) : !q.mathClassificationStatus || q.mathClassificationStatus==='in_scope'));
     const present=v=>v == null || v==='' ? [] : [String(v)];
     const definitions=[
       ['章节',q=>present(q.chapterName || q.chapter)], ['知识点',topics],
       ['题源',q=>present(q.source_bank || q.source)], ['题型',q=>present(questionLabel(q.question_type))],
-      ['难度',q=>present(['未标注','基础','中等','高难'][level(q)])],
+      ['难度',math ? q=>[mathTier(q).tier || 'unreviewed'] :
+        q=>present(['未标注','基础','中等','高难'][level(q)]),
+        math ? [...mathTiers.map(band=>[band.id,band.label]),
+          ...(catalog.some(q=>!mathTier(q).tier) ? [['unreviewed','待核难度']] : [])] : null],
     ];
-    controls=definitions.map(([label,values])=>{
-      const choices=[...new Set(catalog.flatMap(values))];
-      const control=select(label,[['','全部'],...choices.map(v=>[v,v])]);
+    controls=definitions.map(([label,values,fixed])=>{
+      const choices=fixed || [...new Set(catalog.flatMap(values))].map(v=>[v,v]);
+      const control=select(label,[['','全部'],...choices]);
       control.addEventListener('change',showCount);
       return {label,values,control};
     });
@@ -306,8 +318,10 @@ async function session(ctx,id) {
     const figures=p.figureRequired ? required.length ? required : p.images : [];
     const paragraphs=article && passageParagraphs(article,config.module==='word_bank' ?
       n=>el(n===Number(q.number)?'mark':'span',{},'〔'+n+'〕') : null);
+    const band = config.module==='math' ? mathTiers.find(x=>x.id===mathTier(q).tier)?.label : null;
     body.replaceChildren(...[heading(modules[config.module],(position+1)+' / '+config.ids.length+' 题'),
-      el('p',{class:'muted'},[q.source,q.original_id || q.number,q.difficulty!=null && '来源难度 '+q.difficulty].filter(Boolean).join(' · ')),
+      el('p',{class:'muted'},[q.source,q.original_id || q.number,band,
+        config.module!=='math' && q.difficulty!=null && '来源难度 '+q.difficulty].filter(Boolean).join(' · ')),
       paragraphs && el('section',{class:'training-passage',lang:'en'},paragraphs),textMath(p.stem||q.title),
       images(ctx.active,figures),images(ctx.active,p.images?.filter(id=>!figures?.includes(id)),true),field,config.mode==='desk'?photos:'',actions,
       locked?section('答案与解析',el('p',{class:'grade-result'},result),

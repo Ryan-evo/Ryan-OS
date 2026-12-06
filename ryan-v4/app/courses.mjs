@@ -177,7 +177,7 @@ export async function mathCourse(ctx, id, query) {
       link('公式卡', '/formulas', { topic: topic.id }, 'button'))),
     topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
     children.length > 0 && mathList('子知识点', withCounts(children), () => '', '/math'),
-    mathTopicTiers(books, topic.id, query),
+    mathTopicTiers(books, topic.id, query, ctx.events),
     formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
       `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash })))));
 }

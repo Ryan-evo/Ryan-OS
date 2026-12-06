@@ -1,4 +1,4 @@
-import { mathTier, mathTiers } from './math-tiers.mjs';
+import { distinctMathTasks, mathTier, mathTiers } from './math-tiers.mjs';
 import {editQuestionLink} from './question-edit.mjs';
 import { publicOnline, readResource, recordEvent, recordEvents } from './storage.mjs';
 import { button, crumbs, definition, distinctQuestionTasks, el, formula, heading, href, images, link, message, modules,
@@ -165,16 +165,40 @@ export function questionList(catalog, module, filter, query, events) {
 }
 
 function mathTopicRows(catalog, scope) {
-  const tasks = new Map();
-  for (const row of catalog) {
-    if (row.kind !== 'question' || row.state !== 'candidate' || !row.syllabusScopeIds?.includes(scope)) continue;
-    const key = row.mathTaskId || row.id;
-    if (!tasks.has(key) || row.id === key) tasks.set(key, row);
-  }
-  return [...tasks.values()];
+  return distinctMathTasks(catalog.filter(row =>
+    row.kind === 'question' && row.state === 'candidate' && row.syllabusScopeIds?.includes(scope)));
 }
 
-export function mathTopicTiers(catalog, scope, query) {
+function mathTopicActivity(events) {
+  const latestPractice = new Map(), latestGraded = new Map();
+  function update(map, event) {
+    if (!map.has(event.target) || map.get(event.target).at <= event.at) map.set(event.target,event);
+  }
+  for (const event of events) {
+    if (!isRetryRoute(event.route) && ['draft','submit','submit-assisted'].includes(event.type)) update(latestPractice, event);
+    if (event.type === 'submit' && ['correct', 'incorrect'].includes(event.result)) update(latestGraded, event);
+  }
+  return id => {
+    const pending = latestPractice.get(id);
+    if (pending?.type === 'draft' && pending.value?.trim() && pending.route?.startsWith('#/practice/math/')) return '有草稿';
+    return latestGraded.get(id)?.result === 'incorrect' ? '待重练' : undefined;
+  };
+}
+
+const focusedMathSources = new Map([
+  ['ZY','张宇 1000 题'], ['LL','李林 880 题'],
+  ['PE','上海插班生真题'], ['HUALI','华理真题'],
+]);
+
+function focusedMathEntry(q, from, scope, position, status) {
+  // Titles added in the source catalogue may name the solving method.
+  // Display only identification metadata before the student attempts the problem.
+  const number = q.number ?? (position + 1);
+  const info = [questionLabel(q.question_type), focusedMathSources.get(q.source_bank) || q.source].filter(Boolean).join(' · ');
+  return rowLink(`第 ${number} 题`, routeFor(q), info, status(q.id), {from, scope, index:position});
+}
+
+export function mathTopicTiers(catalog, scope, query, events = []) {
   const questions = mathTopicRows(catalog, scope);
   const groups = new Map(mathTiers.map(({id}) => [id, []]));
   const unreviewed = [];
@@ -188,6 +212,7 @@ export function mathTopicTiers(catalog, scope, query) {
   const path = '/math/' + encodeURIComponent(scope);
   const from = href(path, {band:selected});
   const active = groups.get(selected);
+  const status = mathTopicActivity(events);
   queueOrder(from, active.map(q => q.id));
   const controls = mathTiers.map(({id,label}) => el('a', {
     href:href(path,{band:id}), class:id===selected?'button primary':'button',
@@ -195,10 +220,10 @@ export function mathTopicTiers(catalog, scope, query) {
   }, label + ' · ' + groups.get(id).length));
   return section('分层练习',
     el('nav', {class:'actions', 'aria-label':'选择练习层级'}, controls),
-    el('div', {'data-math-band':selected}, rows(active.map((q,i) => listEntry(q,from,scope,false,i)),
+    el('div', {'data-math-band':selected}, rows(active.map((q,i) => focusedMathEntry(q,from,scope,i,status)),
       '这一层暂没有题，可切换其他层级。')),
-    unreviewed.length > 0 && el('details', {}, el('summary', {}, '待核难度 · '+unreviewed.length),
-      rows(unreviewed.map((q,i)=>listEntry(q,href(path,{band:'unreviewed'}),scope,false,i)))));
+    unreviewed.length > 0 && el('details', {open:requested==='unreviewed'}, el('summary', {}, '待核难度 · '+unreviewed.length),
+      rows(unreviewed.map((q,i)=>focusedMathEntry(q,href(path,{band:'unreviewed'}),scope,i,status)))));
 }
 
 const activeQueues = new Map();

@@ -30,3 +30,14 @@ export function mathTier(row) {
   const tier = booklet.get(row.id);
   return { tier: tier || null, basis: tier ? 'solution_estimate' : 'unreviewed' };
 }
+
+
+// Select the same stable representative of duplicate-source records in every view.
+export function distinctMathTasks(rows) {
+  const tasks = new Map();
+  for (const row of rows) {
+    const key = row.mathTaskId || row.id;
+    if (!tasks.has(key) || row.id === key) tasks.set(key, row);
+  }
+  return [...tasks.values()];
+}
