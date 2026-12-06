@@ -1,6 +1,5 @@
-import {entryCompleted,entryQuantity,entryTitle} from './task-rules.mjs';
 import {questionEditPage} from './question-edit.mjs';
-import {hasLegacyExams,legacyExamPage} from './legacy-exams.mjs';
+import {legacyExamPage} from './legacy-exams.mjs';
 import {publicHistory,publicHome,publicMathDirectory,publicPractice} from './public-study.mjs';
 import {hasPersonalSession,personalSync,signInPersonal} from './personal-sync.mjs';
 import {roundPage,pastPapersPage} from './math-extras.mjs';
@@ -9,9 +8,8 @@ import {attemptPage,progressPage} from './progress.mjs';
 import {reviewPage} from './review-page.mjs';
 import {dateOf} from './reward-dates.mjs';
 import {nextSlot} from './review-state.mjs';
-import {rewardStats} from './reward-rules.mjs';
 import {planningPage,planningState} from './planning.mjs';
-import {companionCard,rewardsPage} from './companion.mjs';
+import {rewardsPage} from './companion.mjs';
 import {historyPage,training} from './sessions.mjs';
 import { activeResources, backupLearning, cloudResources, getEvents, refreshResources, importStudyResources, offlineStatus,
   downloadPublicResources, onlineResources, pausePublicDownload, publicCachedBytes, publicDescriptor, publicDownloadState, publicOnline,
@@ -437,7 +435,7 @@ function subjectCard(title, symbol, count, tagline, path, color) {
 
 async function home(ctx) {
   const counts=ctx.active?.counts || publicBankSummary?.counts;
-  const state=planningState(ctx.events),today=dateOf();
+  const {reviews,settings}=planningState(ctx.events),today=dateOf();
   const recent=ctx.events.filter(e=>['view','submit','submit-assisted','formula','resume','draft','session','photo'].includes(e.type) &&
     typeof e.route === 'string' && /^#\/(practice|training|formula|book)\/[^?#]+/.test(e.route))
     .sort((a,b)=>b.at.localeCompare(a.at))[0];
@@ -454,41 +452,22 @@ async function home(ctx) {
       '微观、宏观与教材','/econ','econ'),
     subjectCard('英语','Aa',counts && (counts.modules.word_bank+counts.modules.careful_reading).toLocaleString()+' 题',
       '六级阅读与选词填空','/english','english'));
-  const attempts=Object.values(state.attempts).filter(a=>dateOf(a.submittedAt)===today).length;
-  const due=Object.values(state.reviews).filter(r=>nextSlot(r)?.date<=today).length;
-  const plan=state.plans[today]?.entries||[];
-  const complete=plan.reduce((sum,entry)=>sum+entryCompleted(state,today,entry),0);
-  const total=plan.reduce((sum,entry)=>sum+entryQuantity(entry),0);
-  const summary=el('div',{class:'day-panel'},
-    el('div',{class:'section-title'},el('h2',{},'今日学习'),link('安排学习','/plan',{},'text-action')),
-    el('div',{class:'day-metrics'},
-      link([el('strong',{},attempts),el('small',{},'今日作答')],'/progress'),
-      link([el('strong',{},total?complete+' / '+total:'—'),el('small',{},'计划进度')],'/plan'),
-      link([el('strong',{},due),el('small',{},'到期复练')],'/mistakes')),
-    plan.length>0 && el('ul',{class:'day-entries'},plan.slice(0,3).map(entry=>el('li',{},entryTitle(state,entry)))),
-    !plan.length && el('p',{class:'muted'},'今天还没有安排任务。'),
-    state.settings.settings.reminderEnabled && el('p',{class:'day-reminder'},state.settings.settings.reminderText));
+  const due=Object.values(reviews).filter(r=>nextSlot(r)?.date<=today).length;
   const study=section('学习与复习',rows([
-    rowLink('专项训练与模拟考试','/training'),rowLink('错题回炉','/mistakes'),rowLink('高数二轮清单','/round'),
-    rowLink('学习记录','/history'),localPackage && rowLink('个人题库','/question-edit'),
-  ]));
-  const legacy = rowLink('考研原卷','/legacy-exams');
-  if (publicOnline) {
-    legacy.hidden = ctx.active ? true : !publicBankSummary?.legacyExams;
-    if (ctx.active) hasLegacyExams(ctx.active).then(found => { legacy.hidden = !found; }).catch(() => {});
-  } else {
-    legacy.hidden = !await hasLegacyExams(ctx.active);
-  }
-  const resources=section('教材与真题',rows([
-    rowLink('经济学教材','/econ'),rowLink('上海插班生真题','/past-papers'),legacy,
-    rowLink('公式记忆卡','/formulas'),rowLink('离线资料与备份','/settings',ctx.active?.complete?'学习资料已安装':'查看本机状态'),
+    rowLink('错题回炉','/mistakes',due ? '到期复练 '+due+' 道' : ''),
+    rowLink('专项训练与模拟考试','/training'),
+    rowLink('学习记录','/history'),
+    localPackage && rowLink('个人题库','/question-edit'),
   ]));
   return el('div',{class:'home desk-home'},hero,
     el('section',{class:'section subjects'},
       el('div',{class:'section-title'},el('h2',{},'我的学科'),
         counts && el('span',{class:'muted'},counts.questions.toLocaleString('zh-CN')+' 道题 · '+counts.passages+' 篇文章')),cards),
-    el('div',{class:'day-grid'},summary,companionCard(ctx.events,rewardStats(state,today,true),true)),
-    el('div',{class:'desk-columns'},study,resources));
+    study,settings.settings.reminderEnabled && settings.settings.reminderText &&
+      el('p',{class:'muted'},settings.settings.reminderText),
+    el('div',{class:'actions'},
+      link('学习伙伴','/rewards',{},'text-action'),
+      link('离线资料与备份','/settings',{},'text-action')));
 }
 
 function getCatalog(active, module) {

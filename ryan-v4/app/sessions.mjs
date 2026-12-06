@@ -80,7 +80,9 @@ export async function historyPage(ctx, wrongOnly) {
   filters.forEach(([,c])=>c.addEventListener('change',()=>{count=20;draw();}));
   dueOnly.onchange=()=>{count=20;draw();};
   draw();
-  return el('div',{},heading(wrongOnly?'错题回炉':'学习记录'),el('div',{class:'filters'},
+  return el('div',{},heading(wrongOnly?'错题回炉':'学习记录'),
+    !wrongOnly && el('div',{class:'actions'},link('进度看板','/progress',{},'button'),link('安排学习','/plan',{},'button')),
+    el('div',{class:'filters'},
     filters.map(([,c])=>c).filter(c=>c.options.length>1),wrongOnly && el('label',{},dueOnly,' 只看到期错题')),results);
 }
 

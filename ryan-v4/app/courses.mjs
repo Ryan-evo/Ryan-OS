@@ -82,6 +82,7 @@ export async function mathCourse(ctx, id) {
   const topic = chapter?.topics.find(t => t.id === id);
   if (id && !stage) return message('这个知识点不在当前目录中。', 'warn');
   if (!stage) {
+    const showLegacy = await hasLegacyExams(ctx.active);
     const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
     const chapterCount = stages.reduce((count, s) => count + s.chapters.length, 0);
     const search = el('input', { type: 'search', placeholder: '搜索知识点', 'aria-label': '搜索数学知识点' });
@@ -113,10 +114,9 @@ export async function mathCourse(ctx, id) {
     const held = books.filter(row => row.mathClassificationStatus === 'in_scope' && row.state === 'pending').length;
     return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${leafCount(topics)} 个叶级考点`,
       el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
-        link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'),
-        (await hasLegacyExams(ctx.active)) && link('考研原卷','/legacy-exams',{},'button'))),
+        link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'))),
       el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
-        section('按原书学习',shelves,archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
+        section('按原书学习',shelves,showLegacy && rowLink('考研原卷','/legacy-exams'),archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
           '/questions/math',{scope:'outside-syllabus',title:'超纲归档'}),
         held > 0 && link(`质量待核 · ${formatNumber(held)} 题`,
           '/questions/math',{scope:'quality-hold',title:'质量待核',archive:'1'}))));
