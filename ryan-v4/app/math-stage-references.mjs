@@ -724,6 +724,540 @@ const reviewed = {
       "tier": "applied",
       "type": "bank",
       "reason": "两单位方向是 (1,1)/√2、(0,−1)，由导数值给 f_x+f_y=4、f_y=3，所以模为 √10。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-17-011",
+      "topicId": "huali.math.c10.s04.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "梯度为 (y,x,−4z)，在指定点为 (1,1,8)，最大方向导数等于其模 √66。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-17-009",
+      "topicId": "huali.math.c10.s04.t02",
+      "tier": "core",
+      "type": "bank",
+      "reason": "逐项求偏导得 (2x∫₁ʸeᵗdt,x²eʸ,2)，代入 (1,1,2) 得 (0,e,2)。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-13-002",
+      "topicId": "huali.math.c10.s05.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "链式法则给 f′ 项的系数分别为 sin x 和 −sin y，在 sin x sin y≠0 处组合后抵消，只余 y/sin x+x/sin y。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-13-003",
+      "topicId": "huali.math.c10.s05.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "在实函数的自然开域 x>0，令 w=e^(y²ln x)，得 2xwₓ+ywᵧ=2y²w(1+ln x)；再对外部因子 y 用乘积法。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-17-004",
+      "topicId": "huali.math.c10.s07.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "交线切向量垂直于两法向量 (2,4,6) 与 (1,1,1)，故平行于 (1,−2,1)，经过 (1,1,1)。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-13-024",
+      "topicId": "huali.math.c10.s10.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "沿 y=x，|x| 足够小时指数比 |x| 小得多，两因子同号，原点为极小；沿 y=2e^(−1/x²) 乘积为负，平面上不是极小。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-14-014",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "区域换序为 x∈[−1,1]、y∈[x,1]，先积 y 得 (1−|x|³)/3，再积分为 1/2。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-14-018",
+      "topicId": "huali.math.c11.s02.t02",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "极角 0 至 π/4，径向 0 至 2sinθ。雅可比约去 1/r，内积为 arcsin(sinθ)=θ，外积 π²/32；原点可截断取极限。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-14-020",
+      "topicId": "huali.math.c11.s02.t02",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "左片极角 π/2 至 3π/4、半径 0 至 2；右片极角 0 至 π/2、半径 2cosθ 至 2。乘 r 的雅可比后积分 r²，得 2π−16/9。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-12-004",
+      "topicId": "huali.math.c11.s04.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "设密度 kr。质量 kπa³/3，横坐标因对称为 0；x 轴矩 ka⁴/2，纵坐标 3a/(2π)。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-12-005",
+      "topicId": "huali.math.c11.s04.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "面积 e−e⁻¹。横矩为 ∫xeˣdx=2/e，纵矩为 ∫e²ˣdx/2=(e²−e⁻²)/4，各除面积。"
+    },
+    {
+      "id": "PE:sh-transfer-ef2acd517f1913fe31de722c-q01",
+      "topicId": "huali.math.c02.s03.t01.n01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "先证 f′>0、f≥1，故 f′≤1/(1+x²)；积分所得上界有界，单调收敛且极限至多 1+π/4。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-15-005",
+      "topicId": "huali.math.c02.s03.t01.n02",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "初值及方程给 y(0)=y′(0)=0，故 y=o(x)、y′∼x²。积分得 y∼x³/3，右侧为正，遂 xln y→0。"
+    },
+    {
+      "id": "PE:sh-transfer-aafd32670a0fa8000b9bf7c0-q03",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "tier": "core",
+      "type": "bank",
+      "reason": "将立方差有理化，与 x² 的比值趋于 −a/3。令比值为 1 得 a=−3。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-c-13",
+      "topicId": "huali.math.c02.s04.t01.n04",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "参数趋零时 x∼2t，y=1−cos t∼t²/2，故 y/x²→1/8。同阶非等价。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-c-11",
+      "topicId": "huali.math.c02.s04.t01.n04",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "由 f(t)=6t+o(t) 得 ∫₀ᵘf∼3u²，代入两个上限后比值为 1/9。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-06-002",
+      "topicId": "huali.math.c04.s01.t03",
+      "tier": "core",
+      "type": "bank",
+      "reason": "g(x)=x−e ln x 在 (0,1] 严格递减，最小在 1 取值 1。主考区间最值而非闭区间存在定理。",
+      "originalTopicId": "huali.math.c02.s07.t01"
+    },
+    {
+      "id": "PE:sh-transfer-29d98e030bcba0d020db9755-q03",
+      "topicId": "huali.math.c02.s09.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "设 u=x+3≠0，数列极限先化成 e^(1/u)。两次求导得 e^(1/u)(2/u³+1/u⁴)。"
+    },
+    {
+      "id": "PE:sh-transfer-571f9bda368fa8074286d0ca-q03",
+      "topicId": "huali.math.c02.s09.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "y>0。隐式一次导给 y′=2x³H(y)，H(y)=y/(1+y²)；再用乘积和链式法，H′=(1−y²)/(1+y²)²。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-03-009",
+      "topicId": "huali.math.c03.s01.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "可导性给 Δf(1)−df(1)=o(Δx)，除以 Δx 后趋零。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-s-23",
+      "topicId": "huali.math.c03.s05.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "G(x)=x∫ₓ¹f 在端点均为 0，罗尔定理给 G′=0。H=xf−∫ₓ¹f 的导数为 2f+xf′>0，故唯一。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-c-12",
+      "topicId": "huali.math.c03.s09.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "有限非零极限迫使 题设分子在 x=0 为 0，非负被积函数仅在 0 为零故 b=0。分子 ∼x³/3，需 a=1，得 c=−2。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-s-11",
+      "topicId": "huali.math.c03.s09.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "基点隐式微分得 f(0)=0、f′(0)=1/2；令 h=√(x−1)，积分为 h/4+o(h)，因子等价于 1/h。"
+    },
+    {
+      "id": "PE:sh-transfer-1f2000c6a6790ef2588b325a-q02",
+      "topicId": "huali.math.c03.s09.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "分子有理化得到 x⁴/8 的主项；分母两因子分别等价于 −3x²/2 与 −x²，得 1/12。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-c-09",
+      "topicId": "huali.math.c04.s01.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "F=∫₀ˣf 满足 F′>F。e⁻ˣF 从 0 递增，F>0 后 F′>0，积分顺序随上限递增。"
+    },
+    {
+      "id": "PE:sh-transfer-ea5c9a7f460570d62c5e28f2-q01",
+      "topicId": "huali.math.c04.s01.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "设 R=eˣ/x²，负半轴单调增且值域为正实，正半轴在 x=2 取最小 e²/4，两端均趋正无穷。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-05-009",
+      "topicId": "huali.math.c04.s01.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "f″(0)>0 且 f′(0)=0 迫 f′(x)/x>0 在近邻成立，左侧 f′<0。其余用 x²、x³、x+x²sin(1/x²) 等反例排除。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-s-08",
+      "topicId": "huali.math.c04.s01.t02",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "换 u=t²−x² 后求导得 f(u)=(1+u)/(1−u)²；导数 (u+3)/(1−u)³。内点最小 −1/8，端点 0 为全局最大 1。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-s-38",
+      "topicId": "huali.math.c04.s01.t03",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "u=ln x 换元得 S=(ln2)^(−a)/a，写作 e^(ca)/a，c=−lnln2>0。导数在 a=1/c 变号，最小 ec。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-b-s-09",
+      "topicId": "huali.math.c04.s01.t03",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "截距关系给 y+√(x²+y²)=1/2，曲线 y=1/4−x²。横坐标 s 的切线截出三角面积 (1/4+s²)²/(4s)，减去固定的曲线下面积 1/12 后在 s=1/(2√3) 最小。"
+    },
+    {
+      "id": "PE:sh-transfer-e197e7fe3e1d33a5fb88f439-q04",
+      "topicId": "huali.math.c04.s04.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "严格凸函数图像低于弦且中点低于端点平均，右端函数值因递降也低于平均，因此端点梯形最大。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-06-020",
+      "topicId": "huali.math.c04.s04.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "在含 0 的连通二阶可导区间，极限与连续性给 f(0)=0、f′(0)=1；严格凹图形不高于该点切线。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-05-023",
+      "topicId": "huali.math.c04.s07.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "根式展开为 |x|(1−2/x+O(x⁻²))，两侧斜线分别 x−3、−x+3；x→0⁻ 发散另有竖线 x=0，共三条。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-c-08",
+      "topicId": "huali.math.c05.s03.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "递减给端点右值低于积分平均；严格凸给曲线低于弦，积分小于梯形。得 N<M<P。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-s-07",
+      "topicId": "huali.math.c05.s03.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "四问都先拆区间。I 用常值 2 减中央缺口；II 在 0 拆绝对值；III 在 y 拆得到 2eʸ−ye−(y+2)/e；IV 化为 |sin(x/2)−cos(x/2)| 再积分。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-034",
+      "topicId": "huali.math.c05.s04.t01.n01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "对 s 在 1 求导得 tf(t)=∫₁ᵗf+t+1−ln t，再对 t 求导得 f′=1/t−1/t²；代 f(1)=2 并回代原恒等式。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-s-10",
+      "topicId": "huali.math.c06.s04.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "令 t=xu，对 x<0 也保留有向积分换元符号。化为 ∫₀²|1−u|sin(xu)/x du，一致极限后分段积为 1。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-09-034",
+      "topicId": "huali.math.c06.s04.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "由 y′ 得 y 在 0 附近至多对数增长，故 xy→0；分部积分后为负的四分之一单位圆面积 −π/4。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-09-005",
+      "topicId": "huali.math.c07.s05.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "相邻区间部分和恰拼为一个反常积分。令 u=√x 后分部积分 ∫₁∞2u e^(−u ln2)du，得 1/ln2+1/(ln2)²。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-f-04",
+      "topicId": "huali.math.c08.s02.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "对积分上限微分后 (f²)′=2x(x²+1)，由初值积分得到 f²=(x²+1)²/2；无零点，取初值决定的正支并回代。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-s-f-02",
+      "topicId": "huali.math.c08.s02.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "对给定指数极限取对数，化为 sin x·f′/f=sin x/x−cos x；积分及右端初值给 x/sin x。"
+    },
+    {
+      "id": "PE:sh-transfer-0749f92cce0f1df13c60b2a6-q01",
+      "topicId": "huali.math.c08.s02.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "先分部积分把 f′ 项化成 ∫₀ˣ2tf(t)dt，再求导得 f′=2x(f+1)，f(0)=0 给 e^(x²)−1。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-b-s-10",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "面积等于 ∫₀ˣy(t)dt−xy/2。求导得 y−xy′=4x，边值定出 x(1−4ln x)，x→0 连续补 0。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-15-007",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "用因子 e^(−1/x)，初值得 y=e^(1/x)(2x−1)。在 x→+∞ 展开后斜渐近线 y=2x+1。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-15-011",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "正规式的积分因子为 x⁻²；通解 Cx²−ln x/2，初值 C=1/4。积分后除长度 e−1 得 (e³−7)/[12(e−1)]。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-15-012",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "纵截距 y−xy′=x，故 (y/x)′=−1/x，解 y=−xln x。在 (0,1) 曲线非负，积分面积 1/4。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-s-s-16",
+      "topicId": "huali.math.c08.s06.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "弧长等于斜率，求导给 y″=√(1+y′²)，初值定 y=cosh x；弧长差是 sinh(ln3)−sinh(ln2)=7/12。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-13-006",
+      "topicId": "huali.math.c08.s06.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "在 u=y/x>0 令 u 为组合变量，二阶偏导和化为 x⁻²[(1+u²)f″+2uf′]，积分得 f=C₁ arctan u+C₂。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-035",
+      "topicId": "huali.math.c08.s06.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "近原点取 θ=π/4 的连续倾角分支。θ′=y′=tanθ，于是 (sinθ)′=sinθ，恢复 y=arcsin(eˣ/√2)−π/4，含原点的正规区间 x<ln√2。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-036",
+      "topicId": "huali.math.c08.s06.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "前半求解弧长方程得 cosh x；后问形心用 ∫x cosh x 与 (1/2)∫cosh²x 分别做矩，除面积 3/4。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-s-s-06",
+      "topicId": "huali.math.c08.s08.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "求导后 f″+f=1 且 f(0)=f′(0)=1，得 f=1+sin x。被积式为 (e⁻ˣf)′，端点差 2e^(−π/2)−1。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-028",
+      "topicId": "huali.math.c08.s09.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "特征根 0 二重、±1 各一次。展开通解并令零、一、二次项消失，三次系数为1，得 −6x+3eˣ−3e⁻ˣ。"
+    },
+    {
+      "id": "PE:sh-transfer-6fa5c49fd306dc556528df03-q05",
+      "topicId": "huali.math.c09.s03.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "取同时含原直线方向与投影面法向的辅助平面，叉积法向 (14,5,−3)，过 (2,−1,5)；与投影面联立即正投影。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-s-s-05",
+      "topicId": "huali.math.c10.s02.t02",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "全微分的一致性给 x²f″−2xf′+2f=0，用 f=xv 降阶，含 x=1 的支给 f=x²；C² 跨零后同式，代回得 u=−2x³y+C。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-17-008",
+      "topicId": "huali.math.c10.s04.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "反定位由 eʸ+y=1 得唯一 y=0、x=1；链式方程给梯度 (1,1)，最大方向导数 √2。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-17-012",
+      "topicId": "huali.math.c10.s04.t02",
+      "tier": "core",
+      "type": "bank",
+      "reason": "最小单位方向导数 a=−|∇f|。固定长度向量与梯度同向时点积最大，值 −a√(b²+c²)。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-13-011",
+      "topicId": "huali.math.c10.s06.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "正规条件 1−φ′≠0，隐式得 uₓ=P(x)/(1−φ′)、uᵧ=−P(y)/(1−φ′)，乘 f′ 后交叉抵消。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-13-014",
+      "topicId": "huali.math.c10.s06.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "在 (0,0) 给 z=1，线性化为 dx−dy+e⁻¹dz=0，得 dz=−e dx+e dy。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-13-021",
+      "topicId": "huali.math.c10.s06.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "在 x=0 给 y=0；eᶻ−z ln z 严格增，确定 z=1。两式分别求导得 y′=−1、z′=e/(e−1)，链式得 u′=e²/(e−1)。"
+    },
+    {
+      "id": "PE:sh-transfer-4884138efff949f5f2ec3801-q03",
+      "topicId": "huali.math.c10.s08.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "用过给定直线的平面族 λ(x+2z−7)+μ(x+4y+6z−21)=0。椭球上法向线性型的最大绝对值平方与常数平方相等化为 λμ=0，得两切平面。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-13-005",
+      "topicId": "huali.math.c10.s09.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "令 s=x−y，积分等于 eˢ−s−1；对 x 和 y 各求二阶导，两个结果均是 eˢ。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-13-032",
+      "topicId": "huali.math.c10.s11.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "以 A=a²、B=b²，圆在 y=3/2 处迫 (3/4)/A+(9/4)/B≤1，从而 AB≥27/4；检查 A=3/2、B=9/2 在所有截面包含圆并取等。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-17-012",
+      "topicId": "huali.math.c10.s11.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "先得 g=|(x+2,y+1)|；在半径 √5 的圆上用三角不等式得 2√5，同向点 (2,1) 取到。主考条件极值，无须限定乘子法。",
+      "originalTopicId": "huali.math.c10.s11.t02"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-14-004",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "积分原式，三角区换序并令 u=y−x，得到 ∫₀¹f(y)∫₀ʸf(u)du dy=1/8，加上反向积分符号，解得 a=−4。"
+    },
+    {
+      "id": "PE:sh-transfer-aafd32670a0fa8000b9bf7c0-q01",
+      "topicId": "huali.math.c02.s09.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "设 h=g−e⁻ˣ 则 h(0)=h′(0)=0。用 f=∫₀¹h′(tx)dt 表示，f′=∫₀¹t h″(tx)dt 连续且在0为 h″(0)/2。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-s-10",
+      "topicId": "huali.math.c04.s01.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "在 (0,π/2) 分段后 f′=1−2cos x，外侧斜率分别 −1、1，故 π/3 唯一极小；代入内段表达式得 1+π/3−√3。"
+    },
+    {
+      "id": "PE:sh-transfer-b9587a7f79d37aa6de9c5d83-q01",
+      "topicId": "huali.math.c07.s04.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "用极坐标求面积得 16+6π；绕极轴旋转的体积按壳元 2πy dA 得 (128π/3)∫₀^(π/2)sinθ(1+cosθ)³dθ=160π。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch03-b-c-07",
+      "topicId": "huali.math.c07.s05.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "将有限求和拼为从 1 至 n+1 的广义积分。u=√(x−1) 时变成 2∫₀^√n du/(1+u²)，极限 π。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-17-001",
+      "topicId": "huali.math.c10.s02.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "可微性给 f=x−y+o(r)，法向点积抵消两项，分子是 o(r)，分母 ∼r，极限 0。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-13-014",
+      "topicId": "huali.math.c10.s05.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "令沿同尺度微分，y/x 不变且 xy 二次齐次，得 f(t)=tln t/2；随后在 (0,1) 作面积积分和圆片体积积分。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-17-013",
+      "topicId": "huali.math.c10.s10.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "由 zᵧ=f 恢复 z=yf+C(x)，代另一偏导得 C 为常数及 f′+f=e⁻ˣ，得 z=y(x+1)e⁻ˣ+C。唯一驻点两侧乘积正负均有。"
+    },
+    {
+      "id": "exam-2025-1-11",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "tier": "applied",
+      "type": "legacy",
+      "reason": "x^x−1=e^(x ln x)−1∼x ln x，分母 ln x·ln(1−x)∼−x ln x，故 −1。"
+    },
+    {
+      "id": "exam-2025-1-13",
+      "topicId": "huali.math.c10.s04.t01",
+      "tier": "core",
+      "type": "legacy",
+      "reason": "在 (1,1,1) 梯度为 (1,2,3)，方向向量长度为 3，点积为 3，方向导数为 1。"
+    },
+    {
+      "id": "exam-2026-2-1",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "tier": "applied",
+      "type": "legacy",
+      "reason": "arcsin x=x+O(x³)，立方根差∼x²/3。一次项消去，二次系数为 1/3，故 b=−1、a=1/3，选 A。"
+    },
+    {
+      "id": "exam-2026-3-11",
+      "topicId": "huali.math.c05.s03.t01",
+      "tier": "core",
+      "type": "legacy",
+      "reason": "令 t=x−1/2，积分区间对称，被积函数变为奇函数 t(t²−1/4)，所以积分为 0。"
+    },
+    {
+      "id": "exam-2026-3-12",
+      "topicId": "huali.math.c03.s09.t01",
+      "tier": "applied",
+      "type": "legacy",
+      "reason": "合并为 [√(1+x²)−cos x]/(x sin x)，分子 x²+O(x⁴)、分母∼x²，极限 1。"
     }
   ]
 };
