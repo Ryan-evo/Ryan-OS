@@ -6,9 +6,10 @@
 
 ## 版本
 
-新编号统一在原编号前加 `1.`，原来的点保留。当前正式版本为 **v1.1.7.3**；下一次同系列小改为 **v1.1.7.4**。
+新编号统一在原编号前加 `1.`，原来的点保留。当前正式版本为 **v1.1.7.4**；下一次同系列小改为 **v1.1.7.5**。
 
-- [v1.1.7.3 · 分层连续题号与精简离线卡片](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7.3)（当前正式版）
+- [v1.1.7.4 · 精简单题页](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7.4)（当前正式版）
+- [v1.1.7.3 · 分层连续题号与精简离线卡片](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7.3)
 - [v1.1.7.2 · 精简设置](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7.2)
 - [v1.1.7.1 · 高数目录返回](https://github.com/Ryan-evo/Ryan-OS/commit/df4566f70202d61a2a21852552180544b05d14a9)
 - [v1.1.7 · 专注练习](https://github.com/Ryan-evo/Ryan-OS/commit/44f55caff7dde65f4152f833708cfbdee0f93873)
