@@ -15,7 +15,7 @@ with sync_playwright() as pw:
             # An old saved search/state must not hide articles after the controls are removed.
             context.add_init_script("""for (const domain of ['word_bank','careful_reading'])
                 sessionStorage.setItem('ryan-v4-list:#/questions/'+domain,
-                '{"page":0,"search":"no_such_passage","status":"done"}');""")
+                '{"page":0,"search":"no_such_passage","status":"done","全部题源":"2024年6月"}');""")
             page = context.new_page()
             page.goto(base + '#/english')
             main = page.locator('main')
@@ -29,6 +29,8 @@ with sync_playwright() as pw:
                 expect(back.locator('.math-up-chevron')).to_be_visible()
                 expect(main.get_by_role('searchbox')).to_have_count(0)
                 expect(main.get_by_role('combobox', name='完成状态')).to_have_count(0)
+                expect(main.get_by_role('combobox', name='全部题源')).to_have_count(0)
+                expect(main.get_by_role('link', name='开始自练', exact=True)).to_have_count(0)
                 expect(main.locator('.list-summary')).to_have_text(f'{count} 篇文章')
                 main.get_by_role('button', name='下一页').click()
                 expect(main.locator('.pager')).to_contain_text('2 /')
@@ -45,5 +47,6 @@ with sync_playwright() as pw:
             page.goto(base + '#/questions/economics_choice')
             expect(main.get_by_role('searchbox', name='搜索题目')).to_be_visible()
             expect(main.get_by_role('combobox', name='完成状态')).to_be_visible()
+            expect(main.get_by_role('link', name='开始自练', exact=True)).to_be_visible()
             context.close()
     browser.close()

@@ -100,7 +100,7 @@ export function questionList(catalog, module, filter, query, events) {
   const completed = row => row.kind === 'passage' ? submittedPassages.has(row.id) : done.has(row.id);
   const unique = key => [...new Set(initial.map(row => row[key]).filter(x => x != null && x !== '').map(String))].sort();
   const search = el('input', { type: 'search', placeholder: '搜索题目、来源或题号', 'aria-label': '搜索题目', name: 'search' });
-  const source = selects('全部题源', unique('source'));
+  const source = english ? null : selects('全部题源', unique('source'));
   const type = selects('全部题型', unique('question_type'), questionLabel);
   const chapter = selects('全部章节', [...new Set(initial.map(row => row.chapterName || row.chapter).filter(Boolean))].sort());
   const topic = selects('全部知识点', [...new Set(initial.flatMap(row => [row.topicName, ...(row.tags || [])]).filter(Boolean))].sort());
@@ -108,12 +108,12 @@ export function questionList(catalog, module, filter, query, events) {
   const status = el('select', { 'aria-label': '完成状态', name: 'status' },
     el('option', { value: '' }, '全部状态'), el('option', { value: 'done' }, '已提交'),
     el('option', { value: 'todo' }, '未提交'), el('option',{value:'wrong'},'有错题记录'));
-  const selectors = [source, chapter, topic, type, difficulty];
+  const selectors = [source, chapter, topic, type, difficulty].filter(Boolean);
   const fields = english ? selectors : [search, ...selectors, status];
   const summary = el('span', { class: 'muted', 'aria-live': 'polite' });
   const results = el('div');
   const paging = el('div', { class: 'actions pager' });
-  const start = el('div', { class: 'head-actions' });
+  const start = !english && el('div', { class: 'head-actions' });
   const listName = `ryan-v4-list:${from}`;
   let page = 0;
   try {
@@ -125,7 +125,7 @@ export function questionList(catalog, module, filter, query, events) {
   }
   function refresh() {
     const needle = search.value.trim().toLocaleLowerCase();
-    const filtered = initial.filter(row => (!source.value || row.source === source.value) &&
+    const filtered = initial.filter(row => (!source?.value || row.source === source.value) &&
       (!chapter.value || (row.chapterName || row.chapter) === chapter.value) &&
       (!topic.value || row.topicName === topic.value || row.tags?.includes(topic.value)) &&
       (!type.value || row.question_type === type.value) && (!difficulty.value || String(row.difficulty) === difficulty.value) &&
@@ -141,10 +141,12 @@ export function questionList(catalog, module, filter, query, events) {
       // Storage can be unavailable in private browser contexts.
     }
     summary.textContent = countedText(filtered.length, archive ? '项' : initial[0]?.kind === 'passage' ? '篇文章' : '题');
-    const params = { from, scope: filter, archive: archive ? '1' : '' };
-    const first = filtered.find(canSee);
-    start.replaceChildren(first ? link(archive ? '打开首项' : '开始自练', routeFor(first),
-      { ...params, index: filtered.indexOf(first) }, 'button primary') : '');
+    if(start) {
+      const params = { from, scope: filter, archive: archive ? '1' : '' };
+      const first = filtered.find(canSee);
+      start.replaceChildren(first ? link(archive ? '打开首项' : '开始自练', routeFor(first),
+        { ...params, index: filtered.indexOf(first) }, 'button primary') : '');
+    }
     results.replaceChildren(rows(filtered.slice(page * size, (page + 1) * size).map((row, i) =>
       listEntry(row, from, filter, archive, page * size + i)), '这个筛选下没有条目。'));
     const previous = button('上一页', () => { page--; refresh(); results.scrollIntoView({ block: 'nearest' }); });
@@ -165,7 +167,7 @@ export function questionList(catalog, module, filter, query, events) {
   const trail = crumbs(['首页', '/'], [archive ? '待审核' : english ? '英语' : modules[module], archive ? '/archive' : subjectPath[module]],
     [unitTitle || (archive ? modules[module] : '自练目录')]);
   return el('div', {}, english ? el('div', {class:'math-directory-nav'}, parentLink('英语','/english'), trail) : trail,
-    heading(unitTitle || modules[module], archive ? '私有审核索引' : '选择题目或直接开始自练。', start), ...list);
+    heading(unitTitle || modules[module], archive ? '私有审核索引' : english ? null : '选择题目或直接开始自练。', start), ...list);
 }
 
 function mathTopicRows(catalog, scope) {
