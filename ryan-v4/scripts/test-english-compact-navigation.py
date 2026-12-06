@@ -21,8 +21,7 @@ with sync_playwright() as pw:
             main = page.locator('main')
             back = main.locator('.math-up-link')
             expect(main.get_by_role('heading', name='英语', exact=True)).to_be_visible()
-            expect(back).to_have_text('返回')
-            expect(back).to_have_attribute('href', '#/')
+            expect(back).to_have_count(0)
             for module, count in [('word_bank', 67), ('careful_reading', 139)]:
                 path = '#/questions/' + module
                 main.locator(f'a[href="{path}"]').click()
@@ -42,8 +41,7 @@ with sync_playwright() as pw:
                 expect(main.locator('.pager')).to_contain_text('2 /')
                 back.click()
                 expect(main.get_by_role('heading', name='英语', exact=True)).to_be_visible()
-            back.click()
-            expect(page).to_have_url(base + '#/')
+            expect(back).to_have_count(0)
             page.goto(base + '#/questions/economics_choice')
             expect(main.get_by_role('searchbox', name='搜索题目')).to_be_visible()
             expect(main.get_by_role('combobox', name='完成状态')).to_be_visible()

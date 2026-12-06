@@ -215,7 +215,7 @@ export async function englishCourse(ctx) {
       `${passages.length} 篇 · ${list.length - passages.length} 题`);
   };
   return el('div',{class:'subject-hub english-hub'},
-    el('nav',{class:'math-directory-nav','aria-label':'返回'},mathUp('首页','/')),heading('英语','六级选词填空与仔细阅读'),
+    heading('英语','六级选词填空与仔细阅读'),
     el('div',{class:'subject-columns'},section('专项练习',rows(await Promise.all(['word_bank','careful_reading'].map(exercise)))),
     section('考试专项',el('dl',{class:'exam-coverage'},[
       ['听力 · 35 分','本版尚未接入听力训练材料。'],
