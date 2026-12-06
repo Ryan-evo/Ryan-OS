@@ -1,3 +1,4 @@
+import { mathTier, mathTiers } from './math-tiers.mjs';
 import {editQuestionLink} from './question-edit.mjs';
 import { publicOnline, readResource, recordEvent, recordEvents } from './storage.mjs';
 import { button, crumbs, definition, distinctQuestionTasks, el, formula, heading, href, images, link, message, modules,
@@ -84,7 +85,7 @@ function listEntry(row, from, scope, archived, index) {
     routeFor(row), caption, undefined, { from, scope, archive: archived ? '1' : '', index });
 }
 
-export function questionList(catalog, module, filter, query, events, { embedded = false } = {}) {
+export function questionList(catalog, module, filter, query, events) {
   const archive = query?.get('archive') === '1';
   const initial = queryRows(catalog, module, filter, archive);
   if(filter.startsWith('paper:'))initial.sort((a,b)=>a.id.localeCompare(b.id));
@@ -157,11 +158,47 @@ export function questionList(catalog, module, filter, query, events, { embedded 
   const filters = el('div', { class: 'filters' }, search, ...[source, chapter, topic, type, difficulty, status]
     .filter(field => field === status || field.options.length > 1));
   const list = [filters, el('div', { class: 'list-summary' }, summary), results, paging];
-  if (embedded) return section('本知识点题目', start, ...list);
   const unitTitle = query?.get('title') || (filter && !filter.startsWith('huali.') ? filter : '');
   return el('div', {}, crumbs(['首页', '/'], [archive ? '待审核' : modules[module], archive ? '/archive' : subjectPath[module]],
     [unitTitle || (archive ? modules[module] : '自练目录')]),
     heading(unitTitle || modules[module], archive ? '私有审核索引' : '选择题目或直接开始自练。', start), ...list);
+}
+
+function mathTopicRows(catalog, scope) {
+  const tasks = new Map();
+  for (const row of catalog) {
+    if (row.kind !== 'question' || row.state !== 'candidate' || !row.syllabusScopeIds?.includes(scope)) continue;
+    const key = row.mathTaskId || row.id;
+    if (!tasks.has(key) || row.id === key) tasks.set(key, row);
+  }
+  return [...tasks.values()];
+}
+
+export function mathTopicTiers(catalog, scope, query) {
+  const questions = mathTopicRows(catalog, scope);
+  const groups = new Map(mathTiers.map(({id}) => [id, []]));
+  const unreviewed = [];
+  for (const question of questions) {
+    const entry = mathTier(question);
+    (groups.get(entry.tier) || unreviewed).push(question);
+  }
+  const requested = query?.get('band');
+  const selected = groups.has(requested) ? requested :
+    mathTiers.find(({id}) => groups.get(id).length)?.id || mathTiers[0].id;
+  const path = '/math/' + encodeURIComponent(scope);
+  const from = href(path, {band:selected});
+  const active = groups.get(selected);
+  queueOrder(from, active.map(q => q.id));
+  const controls = mathTiers.map(({id,label}) => el('a', {
+    href:href(path,{band:id}), class:id===selected?'button primary':'button',
+    ...(id===selected && {'aria-current':'true'}),
+  }, label + ' · ' + groups.get(id).length));
+  return section('分层练习',
+    el('nav', {class:'actions', 'aria-label':'选择练习层级'}, controls),
+    el('div', {'data-math-band':selected}, rows(active.map((q,i) => listEntry(q,from,scope,false,i)),
+      '这一层暂没有题，可切换其他层级。')),
+    unreviewed.length > 0 && el('details', {}, el('summary', {}, '待核难度 · '+unreviewed.length),
+      rows(unreviewed.map((q,i)=>listEntry(q,href(path,{band:'unreviewed'}),scope,false,i)))));
 }
 
 const activeQueues = new Map();
@@ -205,8 +242,15 @@ function adjacent(catalog, module, query, key, events) {
       .filter(id => missedIds.has(id)).map(id => byId.get(id))
       .filter(row => row && row.kind === 'question' && !row.passageId && row.submit && canSee(row));
   } else {
-    list = Array.isArray(order) ? order.map(id => byId.get(id)).filter(Boolean) :
-      queryRows(catalog, module, query.get('scope'), query.get('archive') === '1');
+    const band = module === 'math' && from.startsWith('#/math/') ?
+      new URLSearchParams(from.split('?')[1]).get('band') : null;
+    if (band && (band === 'unreviewed' || mathTiers.some(({id})=>id===band))) {
+      list = mathTopicRows(catalog, query.get('scope')).filter(q =>
+        (mathTier(q).tier || 'unreviewed') === band);
+    } else {
+      list = Array.isArray(order) ? order.map(id => byId.get(id)).filter(Boolean) :
+        queryRows(catalog, module, query.get('scope'), query.get('archive') === '1');
+    }
   }
   const position = list.findIndex(row => row.id === key);
   return {from, retry, position,total:list.length,
@@ -234,7 +278,7 @@ export async function renderPractice(ctx, module, kind, id, query) {
   }
   const archived = row.state !== 'candidate';
   const back = flow.from ? el('a', { href: flow.from, class: 'button' },
-    flow.from === '#/mistakes' ? '返回错题回炉' : '返回目录') :
+    flow.from === '#/mistakes' ? '返回错题回炉' : flow.from.startsWith('#/math/') ? '返回知识点' : '返回目录') :
     link('返回目录', `/questions/${module}`, { archive: archived ? '1' : '' }, 'button');
   const queueLink=(neighbor,label,style)=>flow.from!=='#/search' && neighbor &&
     link(label,routeFor(neighbor),{from:flow.from,scope:query.get('scope')||'',archive:query.get('archive')||'',
@@ -727,9 +771,9 @@ export function formulaList(catalog, topic, events, finished) {
     begin.disabled=!keys.length;round.append(begin);
   }
   const completed=finished && events.filter(e=>e.type==='formula' && new URLSearchParams(e.route.split('?')[1]).get('deck')===finished);
-  return el('div', {}, crumbs(['首页', '/'], ['高等数学', '/math'], ['公式卡']), round,
+  return el('div', {}, heading('公式卡', `${set.length} 张候选公式卡`, null, 'h2'), round,
     completed && message(['熟练','模糊','忘记'].map(v=>v+' '+completed.filter(e=>e.value===v).length).join(' · ')),
-    heading('公式卡', `${set.length} 张候选公式卡`), el('div', { class: 'filters' }, input), list);
+    el('div', { class: 'filters' }, input), list);
 }
 
 export function archiveDirectory(catalogs) {

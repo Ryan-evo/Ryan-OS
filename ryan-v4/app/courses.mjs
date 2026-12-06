@@ -1,7 +1,7 @@
 import { readResource } from './storage.mjs';
 import { hasLegacyExams } from './legacy-exams.mjs';
-import { questionList } from './practice.mjs';
-import { button, crumbs, definition, el, formula, heading, kindNames, link, message, modules, rowLink, rows,
+import { mathTopicTiers } from './practice.mjs';
+import { button, crumbs, definition, el, formula, heading, href, kindNames, link, message, modules, rowLink, rows,
   section, textMath, values } from './ui.mjs';
 
 const encode = encodeURIComponent;
@@ -20,6 +20,37 @@ function mathList(title, items, descriptor, path) {
 function leafCount(topics) {
   const parents = new Set(topics.map(topic => topic.parent_id));
   return topics.filter(topic => !parents.has(topic.id)).length;
+}
+
+
+const mathViews = [
+  ['practice', '开始自练', '/math'],
+  ['formulas', '公式卡', '/formulas'],
+  ['round', '二轮清单', '/round'],
+  ['papers', '历年真题', '/past-papers'],
+];
+
+export function setMathView(shell, view) {
+  shell.dataset.mathView = view;
+  for (const item of shell.querySelectorAll('[data-math-view-link]')) {
+    const current = item.dataset.mathViewLink === view;
+    item.classList.toggle('primary', current);
+    if (current) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+}
+
+export async function mathHub(ctx, view, content, directory) {
+  const stages = directory || await readResource(ctx.active, 'directory', 'math');
+  const chapters = (stages || []).flatMap(stage => stage.chapters);
+  const subtitle = stages ? `${stages.length} 个阶段 · ${chapters.length} 章 · ${leafCount(chapters.flatMap(c => c.topics))} 个叶级考点` : '';
+  const nav = el('nav', { class: 'head-actions', 'aria-label': '高数工作区' }, mathViews.map(([id, label, route]) =>
+    el('a', { class: 'button', href: href(route), 'data-math-view-link': id }, label)));
+  const shell = el('div', { class: 'subject-hub math-hub' },
+    heading('高等数学', subtitle, nav),
+    el('div', {'data-math-panel':''}, content));
+  setMathView(shell, view);
+  return shell;
 }
 
 export function withMathScopes(catalog, stages, classification) {
@@ -63,7 +94,7 @@ export function withMathScopes(catalog, stages, classification) {
   });
 }
 
-export async function mathCourse(ctx, id) {
+export async function mathCourse(ctx, id, query) {
   const stages = await readResource(ctx.active, 'directory', 'math');
   const books = await ctx.catalog('math');
   const catalog = books.filter(q => q.kind === 'question' && q.state === 'candidate');
@@ -84,7 +115,6 @@ export async function mathCourse(ctx, id) {
   if (!stage) {
     const showLegacy = await hasLegacyExams(ctx.active);
     const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
-    const chapterCount = stages.reduce((count, s) => count + s.chapters.length, 0);
     const search = el('input', { type: 'search', placeholder: '搜索知识点', 'aria-label': '搜索数学知识点' });
     const found = el('div', { hidden: true });
     const directory = mathList('学习阶段', withCounts(stages), s =>
@@ -112,14 +142,13 @@ export async function mathCourse(ctx, id) {
     });
     const archived = books.filter(row => row.mathClassificationStatus === 'out_of_scope').length;
     const held = books.filter(row => row.mathClassificationStatus === 'in_scope' && row.state === 'pending').length;
-    return el('div',{class:'subject-hub math-hub'},heading('高等数学',`${stages.length} 个阶段 · ${chapterCount} 章 · ${leafCount(topics)} 个叶级考点`,
-      el('div', { class: 'head-actions' }, start('math'), link('公式卡', '/formulas', {}, 'button'),
-        link('二轮清单','/round',{},'button'),link('历年真题','/past-papers',{},'button'))),
+    const panel = el('div', {},
       el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
         section('按原书学习',shelves,showLegacy && rowLink('考研原卷','/legacy-exams'),archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
           '/questions/math',{scope:'outside-syllabus',title:'超纲归档'}),
         held > 0 && link(`质量待核 · ${formatNumber(held)} 题`,
           '/questions/math',{scope:'quality-hold',title:'质量待核',archive:'1'}))));
+    return mathHub(ctx, 'practice', panel, stages);
   }
   const current = topic || chapter || stage;
   const nav = [['首页', '/'], ['高等数学', '/math']];
@@ -143,19 +172,12 @@ export async function mathCourse(ctx, id) {
   nav.push([chapter.title, `/math/${encode(chapter.id)}`], ...ancestors, [topic.title]);
   const children = chapter.topics.filter(t => t.parent_id === topic.id);
   const formulaCards = (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id));
-  const sourceCounts = new Map();
-  for (const row of linked.values()) {
-    const source = mathBanks[row.source_bank] || row.source_bank || '其他题源';
-    sourceCounts.set(source, (sourceCounts.get(source) || 0) + 1);
-  }
-  return el('div', {}, crumbs(...nav), heading(topic.title, `${formatNumber(count)} 道候选自练题`,
+  return el('div', {}, crumbs(...nav), heading(topic.title, `${formatNumber(count)} 道题`,
     formulaCards.length > 0 && el('div', { class: 'head-actions' },
       link('公式卡', '/formulas', { topic: topic.id }, 'button'))),
     topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
     children.length > 0 && mathList('子知识点', withCounts(children), () => '', '/math'),
-    [...sourceCounts].map(([source, total]) => definition(source, `${formatNumber(total)} 题`)),
-    count > 0 ? questionList(books, 'math', topic.id, null, ctx.events, { embedded: true })
-      : message('该知识点暂无已归类的候选自练题。'),
+    mathTopicTiers(books, topic.id, query),
     formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
       `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash })))));
 }

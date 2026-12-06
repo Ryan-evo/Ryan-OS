@@ -5,8 +5,8 @@ const hashPattern = /^[a-f0-9]{64}$/;
 const publicWorkspace = document.documentElement.dataset.public === 'true';
 export const publicOnline = !personalSync && publicWorkspace && document.documentElement.dataset.publicResources === 'true';
 export const cloudResources = personalSync || publicOnline;
-const quickPublicBlocks = new Set(publicOnline ?
-  JSON.parse(document.documentElement.dataset.publicBank || 'null')?.quickBlocks ?? [] : []);
+const publicBank = publicOnline ? JSON.parse(document.documentElement.dataset.publicBank || 'null') : null;
+const quickPublicBlocks = new Set(publicBank?.quickBlocks ?? []);
 const cloudManifest = personalSync ? 'personal-active' : 'public-active';
 const studyFormat = publicWorkspace ? 'ryan-os-v4-public-learning' : 'ryan-os-v4-learning';
 // A valid settings record keeps V4's existing database readable by previous releases.
@@ -171,9 +171,17 @@ export function resetOnlineResources() {
 export function onlineResources() {
   if (onlineManifestRequest) return onlineManifestRequest;
   const request = (async () => {
-    const descriptor = await publicDescriptor();
+    const descriptorRequest = publicDescriptor();
+    const hintedDigest = publicBank?.entryDigest;
+    const readEntry = async digest => (await getCloud('entry-' + digest + '.json')).arrayBuffer();
+    // The build knows the immutable URL. Its bytes are usable only after the
+    // canonical descriptor confirms the digest, byte length and bank version.
+    const hintedEntry = hashPattern.test(hintedDigest) ?
+      readEntry(hintedDigest).catch(() => null) : null;
+    const descriptor = await descriptorRequest;
     const [, , length, digest] = descriptor.manifest;
-    const bytes = await (await getCloud('entry-' + digest + '.json')).arrayBuffer();
+    const hinted = hintedDigest === digest ? await hintedEntry : null;
+    const bytes = hinted || await readEntry(digest);
     check(bytes.byteLength === length && await sha(bytes) === digest, '入口索引校验失败。');
     const manifest = JSON.parse(utf8.decode(bytes));
     check(manifest.hash === descriptor.hash && manifest.format === 'ryan-study-shards-v1', '资源版本不匹配。');
@@ -546,11 +554,24 @@ export async function readResource(active, kind, key) {
   if (!active || !key) return undefined;
   const name = kind + ':' + key;
   const bucket = (await sha(new TextEncoder().encode(name))).slice(0, 2);
-  const index = await readDirectory(active, active.routes[bucket]);
+  const directory = active.routes[bucket];
+  const shortcut = active.resourceSource === 'online' &&
+    publicBank?.quickRoutes && Object.hasOwn(publicBank.quickRoutes, name) && publicBank.quickRoutes[name];
+  const prompt = kind === 'prompt' || kind === 'passage';
+  if (shortcut?.[0] === directory?.[3] && Array.isArray(shortcut?.[1])) {
+    try {
+      const raw = await blob(active, shortcut[1], prompt);
+      const match = JSON.parse(utf8.decode(raw)).find(([type, id]) => type === kind && id === key);
+      if (match) return match[2];
+    } catch {
+      // A stale/incomplete public shortcut cannot block canonical verification.
+    }
+  }
+  const index = await readDirectory(active, directory);
   if (!index) return undefined;
   const pointer = Object.hasOwn(index, name) && index[name];
   if (!pointer) return undefined;
-  const bytes = await blob(active, pointer, kind === 'prompt' || kind === 'passage');
+  const bytes = await blob(active, pointer, prompt);
   return kind === 'image'
     ? new Blob([bytes], { type: pointer[4] })
     : JSON.parse(utf8.decode(bytes)).find(([type, id]) => type === kind && id === key)?.[2];

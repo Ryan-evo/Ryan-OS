@@ -1,4 +1,3 @@
-import katex from './vendor/katex/katex.mjs';
 import { readResource } from './storage.mjs';
 
 export const modules = {
@@ -64,8 +63,8 @@ export function crumbs(...items) {
     ]));
 }
 
-export function heading(title, description, extra) {
-  return el('header', { class: 'page-head' }, el('div', {}, el('h1', {}, title),
+export function heading(title, description, extra, level = 'h1') {
+  return el('header', { class: 'page-head' }, el('div', {}, el(level, {}, title),
     description && el('p', { class: 'muted' }, description)), extra);
 }
 
@@ -89,6 +88,21 @@ export function rows(children, empty = '暂无可显示内容。') {
 }
 
 const mathFailures = new Set();
+let katex;
+let rendererRequest;
+export function prepareFormulaRenderer() {
+  if (katex) return Promise.resolve();
+  if (!rendererRequest) {
+    rendererRequest = import('./vendor/katex/katex.mjs').then(module => {
+      katex = module.default;
+    }).catch(() => {
+      // Preserve the existing readable TeX fallback and allow retry on the next route.
+      rendererRequest = undefined;
+    });
+  }
+  return rendererRequest;
+}
+
 
 export function formula(tex, displayMode = false) {
   const node = el(displayMode ? 'div' : 'span', { class: displayMode ? 'math-display' : 'math-inline' });

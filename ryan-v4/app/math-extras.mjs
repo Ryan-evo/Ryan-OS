@@ -32,7 +32,7 @@ export async function roundPage(ctx){
     summary.textContent='已勾选 '+passed+' / '+chapters.length+' 章';
   }
   renderProgress();
-  return el('div',{},link('高等数学','/math'),heading('高数二轮清单','每学完一章即可勾选。'),
+  return el('div',{},heading('高数二轮清单','每学完一章即可勾选。',null,'h2'),
     el('div',{class:'study-card'},summary,progress),
     directory.map(stage=>section(stage.title,rows(stage.chapters.map(chapter=>{
       const status=el('small',{role:'status'});
@@ -121,6 +121,6 @@ export async function pastPapersPage(ctx,id,focus){
   }
   for(const filter of filters)filter.onchange=draw;
   draw();
-  return el('div',{},link('高等数学','/math'),heading('上海插班生历年真题','按原资料的试卷分组，展示目前已收录的题目。'),
+  return el('div',{},heading('上海插班生历年真题','按原资料的试卷分组，展示目前已收录的题目。',null,'h2'),
     el('div',{class:'training-filters'},filters),summary,content);
 }

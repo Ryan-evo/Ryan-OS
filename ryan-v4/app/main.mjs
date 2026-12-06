@@ -1,22 +1,15 @@
-import {questionEditPage} from './question-edit.mjs';
-import {legacyExamPage} from './legacy-exams.mjs';
-import {publicHistory,publicHome,publicMathDirectory,publicPractice} from './public-study.mjs';
 import {hasPersonalSession,personalSync,signInPersonal} from './personal-sync.mjs';
-import {roundPage,pastPapersPage} from './math-extras.mjs';
-import {searchPage} from './search.mjs';
-import {attemptPage,progressPage} from './progress.mjs';
-import {reviewPage} from './review-page.mjs';
 import {dateOf} from './reward-dates.mjs';
 import {nextSlot} from './review-state.mjs';
 import {planningPage,planningState} from './planning.mjs';
-import {rewardsPage} from './companion.mjs';
-import {historyPage,training} from './sessions.mjs';
 import { activeResources, backupLearning, cloudResources, getEvents, refreshResources, importStudyResources, offlineStatus,
   downloadPublicResources, onlineResources, pausePublicDownload, publicCachedBytes, publicDescriptor, publicDownloadState, publicOnline,
   readResource, resourceOverview, resetOnlineResources, recordEvent, previewBackup, restorePoint, rollbackLearning, restoreLearning } from './storage.mjs';
-import { button, downloadJSON, el, heading, href, link, message, modules, releaseImages, rows, rowLink, section } from './ui.mjs';
-import { bookCourse, economicsCourse, englishCourse, mathCourse, withMathScopes } from './courses.mjs';
-import { formulaList, questionList, renderFormula, renderPractice } from './practice.mjs';
+import { button, downloadJSON, el, heading, href, link, message, modules, prepareFormulaRenderer, releaseImages, rows, rowLink, section } from './ui.mjs';
+
+const courses = () => import('./courses.mjs');
+const practice = () => import('./practice.mjs');
+const publicDemo = () => import('./public-study.mjs');
 
 const main = document.getElementById('main');
 const notice = document.getElementById('notice');
@@ -436,16 +429,11 @@ function subjectCard(title, symbol, count, tagline, path, color) {
 async function home(ctx) {
   const counts=ctx.active?.counts || publicBankSummary?.counts;
   const {reviews,settings}=planningState(ctx.events),today=dateOf();
-  const recent=ctx.events.filter(e=>['view','submit','submit-assisted','formula','resume','draft','session','photo'].includes(e.type) &&
-    typeof e.route === 'string' && /^#\/(practice|training|formula|book)\/[^?#]+/.test(e.route))
-    .sort((a,b)=>b.at.localeCompare(a.at))[0];
-  const resume=recent && (counts || publicOnline) ?
-    el('a',{class:'button primary',href:recent.route},'继续上次学习') : null;
-  const quick=link('快速开始','/questions/math',{},resume?'button':'button primary');
+  const quick=link('快速开始','/questions/math',{},'button primary');
   const weekDate=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date());
   const hero=el('header',{class:'desk-header'},
     el('div',{},el('p',{class:'desk-date'},weekDate),el('h1',{},'Ryan-OS'),el('p',{class:'desk-intro'},'2027 华东理工大学插班生 · 市场营销')),
-    el('div',{class:'actions'},resume,quick,link('搜题','/search',{},'button')));
+    el('div',{class:'actions'},quick,link('搜题','/search',{},'button')));
   const cards=el('div',{class:'subject-grid'},
     subjectCard('高等数学','∫',counts && counts.modules.math.toLocaleString()+' 题','考纲章节与公式卡','/math','math'),
     subjectCard('经济学','¥',counts && (counts.modules.economics_choice+counts.modules.economics_definition).toLocaleString()+' 题',
@@ -476,53 +464,55 @@ function getCatalog(active, module) {
     catalogHash = active.hash;
   }
   const key = active.hash + ':' + module;
-  if (!catalogCache.has(key)) catalogCache.set(key, readResource(active, 'catalog', module).then(async rows => {
-    if (module !== 'math' || !rows?.length) return rows || [];
-    const [stages, classification] = await Promise.all([
-      readResource(active, 'directory', 'math'), readResource(active, 'classification', 'math'),
-    ]);
-    return withMathScopes(rows, stages || [], classification);
-  }).catch(error => {
-    catalogCache.delete(key);
-    throw error;
-  }));
+  if (!catalogCache.has(key)) {
+    const catalog = readResource(active, 'catalog', module);
+    const request = module === 'math' ? Promise.all([
+      catalog, readResource(active, 'directory', 'math'), readResource(active, 'classification', 'math'), courses(),
+    ]).then(([rows, stages, classification, math]) => rows?.length
+      ? math.withMathScopes(rows, stages || [], classification) : rows || [])
+      : catalog.then(rows => rows || []);
+    catalogCache.set(key, request.catch(error => {
+      catalogCache.delete(key);
+      throw error;
+    }));
+  }
   return catalogCache.get(key);
 }
 
 async function page(ctx, path, query) {
   const [route, a, b, c] = path;
-  if (publicWorkspace && route==='math-directory')return publicMathDirectory();
-  if (publicWorkspace && route==='demo' && ['math','econ','english'].includes(a))return publicPractice(ctx,a);
+  if (publicWorkspace && route==='math-directory')return (await publicDemo()).publicMathDirectory();
+  if (publicWorkspace && route==='demo' && ['math','econ','english'].includes(a))return (await publicDemo()).publicPractice(ctx,a);
   if (publicWorkspace && !publicOnline && !ctx.active){
-    if (!route) return publicHome(ctx);
-    if (route==='history')return publicHistory(ctx);
-    if (['math','econ','english'].includes(route))return publicPractice(ctx,route);
+    if (!route) return (await publicDemo()).publicHome(ctx);
+    if (route==='history')return (await publicDemo()).publicHistory(ctx);
+    if (['math','econ','english'].includes(route))return (await publicDemo()).publicPractice(ctx,route);
     if (!['settings','plan','rewards','dogs'].includes(route))return el('div',{},heading('公开工作区'),link('前往公开练习','/'));
   }
   if (!route) return home(ctx);
-  if (route === 'rewards' || route === 'dogs') return rewardsPage(ctx);
-  if (route==='round') return roundPage(ctx);
-  if (localPackage && route==='question-edit')return questionEditPage(ctx,a,b,query.get('mode'));
-  if (route==='legacy-exams')return legacyExamPage(ctx,a,b);
-  if (route==='past-papers') return pastPapersPage(ctx,a,query.get('focus'));
-  if (route==='search') return searchPage(ctx,query);
-  if (route==='progress') return progressPage(ctx);
-  if (route==='attempt') return attemptPage(ctx,a);
-  if (route==='review' && Object.hasOwn(modules,a)) return reviewPage(ctx,a,b);
+  if (route === 'rewards' || route === 'dogs') return (await import('./companion.mjs')).rewardsPage(ctx);
+  if (route==='round') return (await courses()).mathHub(ctx, 'round', await (await import('./math-extras.mjs')).roundPage(ctx));
+  if (localPackage && route==='question-edit')return (await import('./question-edit.mjs')).questionEditPage(ctx,a,b,query.get('mode'));
+  if (route==='legacy-exams')return (await import('./legacy-exams.mjs')).legacyExamPage(ctx,a,b);
+  if (route==='past-papers') return (await courses()).mathHub(ctx, 'papers', await (await import('./math-extras.mjs')).pastPapersPage(ctx,a,query.get('focus')));
+  if (route==='search') return (await import('./search.mjs')).searchPage(ctx,query);
+  if (route==='progress') return (await import('./progress.mjs')).progressPage(ctx);
+  if (route==='attempt') return (await import('./progress.mjs')).attemptPage(ctx,a);
+  if (route==='review' && Object.hasOwn(modules,a)) return (await import('./review-page.mjs')).reviewPage(ctx,a,b);
   if (route === 'plan') return planningPage(ctx,a);
-  if (route === 'training') return training(ctx,a);
-  if (['history','mistakes'].includes(route)) return historyPage(ctx,route==='mistakes');
+  if (route === 'training') return (await import('./sessions.mjs')).training(ctx,a);
+  if (['history','mistakes'].includes(route)) return (await import('./sessions.mjs')).historyPage(ctx,route==='mistakes');
   if (route === 'settings') return settings(ctx);
-  if (route === 'math') return mathCourse(ctx, a);
-  if (route === 'econ') return economicsCourse(ctx);
-  if (route === 'english') return englishCourse(ctx);
-  if (route === 'book') return bookCourse(ctx, a, b, c);
+  if (route === 'math') return (await courses()).mathCourse(ctx, a, query);
+  if (route === 'econ') return (await courses()).economicsCourse(ctx);
+  if (route === 'english') return (await courses()).englishCourse(ctx);
+  if (route === 'book') return (await courses()).bookCourse(ctx, a, b, c);
   if (route === 'questions' && Object.hasOwn(modules, a)) {
-    return questionList(await ctx.catalog(a), a, query.get('scope') || '', query, ctx.events);
+    return (await practice()).questionList(await ctx.catalog(a), a, query.get('scope') || '', query, ctx.events);
   }
-  if (route === 'practice' && Object.hasOwn(modules, a)) return renderPractice(ctx, a, b, c, query);
-  if (route === 'formula') return renderFormula(ctx, a, b, query.get('from'), query.get('deck'));
-  if (route === 'formulas') return formulaList(await ctx.catalog('formula'), query.get('topic'),ctx.events,query.get('done'));
+  if (route === 'practice' && Object.hasOwn(modules, a)) return (await practice()).renderPractice(ctx, a, b, c, query);
+  if (route === 'formula') return (await courses()).mathHub(ctx, 'formulas', await (await practice()).renderFormula(ctx, a, b, query.get('from'), query.get('deck')));
+  if (route === 'formulas') return (await courses()).mathHub(ctx, 'formulas', (await practice()).formulaList(await ctx.catalog('formula'), query.get('topic'),ctx.events,query.get('done')));
   return el('div', {}, heading('没有找到这个页面'), link('返回首页', '/', {}, 'button primary'));
 }
 
@@ -531,7 +521,7 @@ function sectionFor(route, module) {
     return module === 'math' ? 'math' : module?.startsWith('economics') ? 'econ' : 'english';
   }
   if (route === 'book') return 'econ';
-  if (['formula', 'formulas'].includes(route)) return 'math';
+  if (['formula', 'formulas', 'round', 'past-papers'].includes(route)) return 'math';
   return route || 'home';
 }
 
@@ -548,14 +538,33 @@ async function navigate() {
   main.setAttribute('aria-busy', 'true');
   try {
     const useOnline = Boolean(path[0] && !['settings','demo','math-directory','rewards','dogs'].includes(path[0]));
-    const active = await activeResources(useOnline);
+    const canHaveFormulas = path[0] && !['settings','rewards','dogs'].includes(path[0]);
+    const renderer = canHaveFormulas ? prepareFormulaRenderer() : null;
+    const isPracticeRoute = ['questions','practice','formula','formulas'].includes(path[0]);
+    const practiceModule = isPracticeRoute ? practice() : null;
+    const resource = activeResources(useOnline).then(active => {
+      const needsMathCatalog = path[0] === 'math' ||
+        (['questions','practice'].includes(path[0]) && path[1] === 'math');
+      if (active && ticket === sequence && needsMathCatalog) getCatalog(active, 'math').catch(() => {});
+      return active;
+    });
+    const [active, events] = await Promise.all([resource, getEvents(), renderer, practiceModule]);
     if (ticket !== sequence) return;
     installed = active?.complete ? active : null;
-    const ctx = { active, events: await getEvents(), catalog: module => active ? getCatalog(active, module) : Promise.resolve([]) };
+    const ctx = { active, events, catalog: module => active ? getCatalog(active, module) : Promise.resolve([]) };
     const result = await page(ctx, path, query);
     if (ticket !== sequence) return;
     releaseImages();
-    main.replaceChildren(result);
+    const previousHub = main.firstElementChild;
+    const keepMathHeader = Boolean(previousHub?.dataset.mathView && result.dataset?.mathView);
+    if (keepMathHeader) {
+      const {setMathView} = await courses();
+      if (ticket !== sequence) return;
+      setMathView(previousHub, result.dataset.mathView);
+      previousHub.querySelector('[data-math-panel]').replaceChildren(...result.querySelector('[data-math-panel]').childNodes);
+    } else {
+      main.replaceChildren(result);
+    }
     main.dataset.route = hash;
     if (['practice','book','formula'].includes(path[0]) && hash.length<=700) {
       const last=ctx.events.filter(e=>e.type==='resume').sort((a,b)=>b.at.localeCompare(a.at))[0];
@@ -564,7 +573,9 @@ async function navigate() {
       });
     }
     renderedHash = hash;
-    main.focus({ preventScroll: true });
+    if (!keepMathHeader || !previousHub.querySelector('header').contains(document.activeElement)) {
+      main.focus({ preventScroll: true });
+    }
     for (const item of document.querySelectorAll('[data-nav]')) {
       if (item.dataset.nav === sectionFor(path[0], path[1])) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');

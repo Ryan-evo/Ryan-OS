@@ -10,6 +10,9 @@ function select(label,options) {
 }
 const newest = events => [...events].sort((a,b)=>b.at.localeCompare(a.at));
 export async function historyPage(ctx, wrongOnly) {
+  const recent = !wrongOnly && newest(ctx.events.filter(e =>
+    ['view', 'submit', 'submit-assisted', 'formula', 'resume', 'draft', 'session', 'photo'].includes(e.type) &&
+    typeof e.route === 'string' && /^#\/(practice|training|formula|book)\/[^?#]+/.test(e.route)))[0];
   const attempts = newest(ctx.events.filter(e=>e.type.startsWith('submit')));
   const byTarget = new Map();
   for (const e of attempts) {
@@ -81,6 +84,7 @@ export async function historyPage(ctx, wrongOnly) {
   dueOnly.onchange=()=>{count=20;draw();};
   draw();
   return el('div',{},heading(wrongOnly?'错题回炉':'学习记录'),
+    recent && el('p', {}, el('a', {href: recent.route, class: 'text-action'}, '继续上次学习')),
     !wrongOnly && el('div',{class:'actions'},link('进度看板','/progress',{},'button'),link('安排学习','/plan',{},'button')),
     el('div',{class:'filters'},
     filters.map(([,c])=>c).filter(c=>c.options.length>1),wrongOnly && el('label',{},dueOnly,' 只看到期错题')),results);
