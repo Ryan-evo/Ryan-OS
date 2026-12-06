@@ -689,6 +689,16 @@ document.querySelector('.skip').addEventListener('click', event => {
   event.preventDefault();
   main.focus();
 });
+// A touch browser may retain :hover at the tap position after replacing the view.
+function updateDirectoryPointer(event) {
+  if (!event.pointerType) return;
+  const type = event.pointerType === 'mouse' ? 'mouse' : 'touch';
+  const root = document.documentElement;
+  if (root.dataset.directoryPointer !== type) root.dataset.directoryPointer = type;
+}
+for (const event of ['pointerdown', 'pointermove']) {
+  document.addEventListener(event, updateDirectoryPointer, { capture: true, passive: true });
+}
 window.addEventListener('hashchange', navigate);
 window.addEventListener('online', () => {
   lastCheck = 0;
