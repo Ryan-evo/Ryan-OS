@@ -25,7 +25,7 @@ with sync_playwright() as playwright, playwright.chromium.launch() as b:
         """)
         page.goto(url+'#/settings')
         main=page.locator('main')
-        expect(page.locator('html')).to_have_attribute('data-release','v1.7.2')
+        expect(page.locator('html')).to_have_attribute('data-release','v1.1.72')
         expect(main.get_by_role('heading',name='离线题库')).to_be_visible()
         expect(main.get_by_role('link',name='打开学习中心',exact=True)).to_have_count(0)
         expect(main.get_by_role('heading',name='本机保存')).to_have_count(0)
