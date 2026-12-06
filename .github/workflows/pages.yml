@@ -1,31 +1,39 @@
 name: Publish Ryan-OS Pages
-run-name: Publish Ryan-OS Pages (${{ inputs.release }})
+run-name: Publish Ryan-OS Pages (${{ inputs.release || 'v1.5' }})
 
 on:
+  push:
+    branches: [main]
+    paths: ['docs/v1.5-release.md']
   workflow_dispatch:
     inputs:
       release:
         description: Reviewed website snapshot to publish
         required: true
         type: choice
-        default: v1.4
+        default: v1.5
         options:
+          - v1.5
           - v1.4
           - v1.3
           - v1.2
           - on-demand
           - classic
 
+env:
+  REVIEWED_RELEASE: ${{ inputs.release || 'v1.5' }}
+
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == '[CF-Pages-Skip] Publish Ryan-OS v1.5 to GitHub Pages'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || inputs.release == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || inputs.release == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || inputs.release == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' }}
+          ref: ${{ env.REVIEWED_RELEASE == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || '5213344c6c4588b564fb0b6dfa11703706777668' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -38,8 +46,6 @@ jobs:
       - name: Build the selected reviewed snapshot
         run: python3 ryan-v4/scripts/build.py --public --public-resources ryan-v4/deploy/cloudflare-bank-v45 --out dist
       - name: Verify public shell and exact resource bytes
-        env:
-          REVIEWED_RELEASE: ${{ inputs.release }}
         run: |
           test -f dist/index.html
           test -f dist/sw.js
@@ -47,7 +53,7 @@ jobs:
           test ! -e dist/legacy-exams
           test ! -e dist/private
           case "$REVIEWED_RELEASE" in
-            v1.2|v1.3|v1.4) grep -Fq "data-release=\"$REVIEWED_RELEASE\"" dist/index.html && test -d dist/study-resources/quick || exit 1 ;;
+            v1.2|v1.3|v1.4|v1.5) grep -Fq "data-release=\"$REVIEWED_RELEASE\"" dist/index.html && test -d dist/study-resources/quick || exit 1 ;;
           esac
           python3 - <<'PY'
           from pathlib import Path
@@ -64,6 +70,12 @@ jobs:
               whole.update(raw)
           assert whole.hexdigest() == 'b1de21f4cae4d6421ecec62fbcfb656194088a03aa9eedf0d5f3f6b92e474f69'
           PY
+      - name: Test v1.5 study navigation in an isolated Chromium session
+        if: env.REVIEWED_RELEASE == 'v1.5'
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 ryan-v4/scripts/test-v15-home.py dist
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
@@ -88,3 +100,36 @@ jobs:
       - name: Publish the reviewed artifact
         id: deploy
         uses: actions/deploy-pages@v4
+
+  verify-v15:
+    if: github.event_name == 'push'
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Verify live release and archived Cloudflare version
+        run: |
+          set -euo pipefail
+          gh_base=https://ryan-evo.github.io/Ryan-OS
+          for attempt in {1..24}; do
+            if curl -fsSL "$gh_base/?verify-v15=$attempt" -o /tmp/live-index &&
+                grep -Fq 'data-release="v1.5"' /tmp/live-index; then break; fi
+            sleep 10
+          done
+          grep -Fq 'data-release="v1.5"' /tmp/live-index
+          curl -fsSL "$gh_base/study-resources/install.json" -o /tmp/bank.json
+          echo 'b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6  /tmp/bank.json' | sha256sum -c
+          curl -fsSL 'https://ryan-os.pages.dev/' -o /tmp/cf-index
+          curl -fsSL 'https://0456b6a2.ryan-os.pages.dev/' -o /tmp/cf-classic
+          cmp /tmp/cf-index /tmp/cf-classic
+      - name: Archive the verified v1.5 snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v1.5 >/dev/null 2>&1; then
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/v1.5" --jq .object.sha)" = "$GITHUB_SHA"
+          else
+            gh release create v1.5 --target "$GITHUB_SHA" --title 'Ryan-OS / CLASSIC v1.5' --notes '精简学习首页；保留题库、学习记录、错题和离线备份。仅发布 GitHub Pages，Cloudflare 仍封存 v1.0。'
+          fi
