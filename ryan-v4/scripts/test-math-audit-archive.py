@@ -19,7 +19,7 @@ with sync_playwright() as pw:
             expect(main.get_by_role('link',name='英语',exact=False)).to_contain_text('1,365 题')
             math.click()
             expect(main.get_by_role('heading',name='高等数学',exact=True)).to_be_visible(timeout=30000)
-            main.get_by_role('link', name='复核总档').click()
+            page.goto(base+'#/math-audit-archive') # Archived bookmarks remain valid.
             expect(main.get_by_role('heading',name='高数复核总档')).to_be_visible()
             expect(main.get_by_role('status')).to_contain_text('1733 道')
             picker=main.get_by_role('combobox',name='归档分类')

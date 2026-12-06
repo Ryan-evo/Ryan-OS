@@ -19,28 +19,20 @@ function mathList(title, items, descriptor, path) {
     rowLink(x.title, `${path}/${encode(x.id)}`, descriptor(x), `${formatNumber(x.count)} 题`))));
 }
 
-function mathDirectoryNav(trail) {
-  const [parent, path, query] = trail.at(-2);
-  return el('div', { class: 'math-directory-nav' },
-    el('a', { class: 'math-up-link', href: href(path, query), title: `返回${parent}`,
-      'aria-label': `返回上一层：${parent}` },
-      el('span', { class: 'math-up-chevron', 'aria-hidden': 'true' }), '返回上一层'),
-    crumbs(...trail));
+function mathUp(parent, path, query) {
+  return el('a', { class: 'math-up-link', href: href(path, query), title: `返回${parent}`,
+    'aria-label': `返回上一层：${parent}` },
+    el('span', { class: 'math-up-chevron', 'aria-hidden': 'true' }), '返回上一层');
 }
 
-function mathTrail(stage, chapter, topic, band) {
-  const trail = [['首页', '/'], ['高等数学', '/math']];
-  if (!chapter) return [...trail, [stage.title]];
-  trail.push([stage.title, `/math/${encode(stage.id)}`]);
-  if (!topic) return [...trail, [chapter.title]];
-  trail.push([chapter.title, `/math/${encode(chapter.id)}`]);
-  const byId = new Map(chapter.topics.map(t => [t.id, t]));
-  const ancestors = [];
-  for (let parent = byId.get(topic.parent_id); parent; parent = byId.get(parent.parent_id)) {
-    ancestors.unshift([parent.title, `/math/${encode(parent.id)}`]);
-  }
-  return [...trail, ...ancestors, band ?
-    [topic.title, `/math/${encode(topic.id)}`, {band}] : [topic.title]];
+function mathDirectoryNav(trail) {
+  const [parent, path, query] = trail.at(-2);
+  return el('div', { class: 'math-directory-nav' }, mathUp(parent, path, query), crumbs(...trail));
+}
+
+function mathTrail(stage, topic, band) {
+  const trail = [['首页', '/'], ['高等数学', '/math'], [stage.title, `/math/${encode(stage.id)}`]];
+  return [...trail, band ? [topic.title, `/math/${encode(topic.id)}`, {band}] : [topic.title]];
 }
 
 export async function mathPracticeFrame(ctx, content) {
@@ -51,7 +43,7 @@ export async function mathPracticeFrame(ctx, content) {
   const chapter = stage?.chapters.find(c => c.topics.some(t => t.id === mathTopic));
   const topic = chapter?.topics.find(t => t.id === mathTopic);
   if (!topic) return content;
-  const trail = [...mathTrail(stage, chapter, topic, mathTier), [mathQuestionTitle]];
+  const trail = [...mathTrail(stage, topic, mathTier), [mathQuestionTitle]];
   return el('div', {class:'math-question-focus'}, mathDirectoryNav(trail), content);
 }
 
@@ -154,21 +146,8 @@ export async function mathCourse(ctx, id, query) {
   if (id && !stage) return message('这个知识点不在当前目录中。', 'warn');
   if (!stage) {
     const originalShelf = await legacyExamShelf(ctx.active);
-    const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
-    const search = el('input', { type: 'search', placeholder: '搜索知识点', 'aria-label': '搜索数学知识点' });
-    const found = el('div', { hidden: true });
     const directory = mathList('学习阶段', withCounts(stages), s =>
-      `${s.chapters.length} 章 · ${leafCount(s.chapters.flatMap(c => c.topics))} 个叶级考点`, '/math');
-    search.addEventListener('input', () => {
-      const needle = search.value.trim().toLocaleLowerCase();
-      found.hidden = !needle;
-      directory.hidden = Boolean(needle);
-      if (!needle) return;
-      const matches = topics.filter(t => [t.title, t.source_text, ...(t.search_tags || [])]
-        .some(v => String(v).toLocaleLowerCase().includes(needle)));
-      found.replaceChildren(rows(withCounts(matches).map(t => rowLink(t.title, `/math/${encode(t.id)}`,
-        t.chapter, `${formatNumber(t.count)} 题`)), '没有匹配的知识点。'));
-    });
+      `${leafCount(s.chapters.flatMap(c => c.topics))} 个知识点`, '/math');
     const sources = [...new Set(books.map(q => q.source_bank).filter(Boolean))];
     const shelves = sources.map(source => {
       const grouped = new Map();
@@ -181,30 +160,27 @@ export async function mathCourse(ctx, id, query) {
           { scope:'sourcebook:'+JSON.stringify([source,chapter]), title:chapter }))));
     });
     const panel = el('div', {},
-      el('div',{class:'filters'},search,link('复核总档','/math-audit-archive',{},'button')),el('div',{class:'subject-columns'},el('div',{},directory,found),
-        section('按原书学习',shelves,originalShelf)));
+      el('div',{class:'subject-columns'},directory,section('按原书学习',shelves,originalShelf)));
     return mathHub(ctx, 'practice', panel, stages);
   }
-  const current = topic || chapter || stage;
-  const nav = mathTrail(stage, chapter, topic);
-  const linked = grouped.get(current.id) || new Map();
-  const count = linked.size;
-  if (!topic) {
-    const directory = chapter
-      ? mathList('知识点', withCounts(chapter.topics.filter(t => t.parent_id === chapter.id)), () => '', '/math')
-      : mathList('章节', withCounts(stage.chapters), c => `${leafCount(c.topics)} 个叶级考点`, '/math');
-    return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(nav),
-      heading(current.title, !chapter && `${formatNumber(count)} 道候选自练题`, null, 'h2'), directory), stages);
+  const topics = stage.chapters.flatMap(c => c.topics);
+  const parents = new Set(topics.map(t => t.parent_id));
+  const leaves = topics.filter(t => !parents.has(t.id));
+  const referencesFor = id => mathStageReferences(id, ctx.active?.hash, books);
+  const questionCount = (id, refs) => (grouped.get(id)?.size || 0) + refs.length;
+  // Legacy chapter and parent-topic links still resolve to the complete stage list.
+  // The public navigation itself now has no chapter layer.
+  if (!topic || parents.has(topic.id)) {
+    return el('div',{class:'math-stage-directory','aria-label':stage.title},
+      el('nav',{class:'math-directory-nav','aria-label':'返回'},mathUp('高等数学','/math')),
+      rows(leaves.map(t=>rowLink(t.title,`/math/${encode(t.id)}`,undefined,
+        `${formatNumber(questionCount(t.id,referencesFor(t.id)))} 题`))));
   }
 
-  const children = chapter.topics.filter(t => t.parent_id === topic.id);
-  const references = mathStageReferences(topic.id, ctx.active?.hash, books);
-  const formulaCards = (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id));
-  return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(nav), heading(topic.title, `${formatNumber(count)} 道题`,
-    formulaCards.length > 0 && el('div', { class: 'head-actions' },
-      link('公式卡', '/formulas', { topic: topic.id }, 'button')), 'h2'),
-    topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
-    children.length > 0 && mathList('子知识点', withCounts(children), () => '', '/math'),
+  const references = referencesFor(topic.id);
+  return el('div',{class:'math-topic-directory'},
+    el('nav',{class:'math-directory-nav','aria-label':'返回'},mathUp(stage.title,`/math/${encode(stage.id)}`)),
+    heading(topic.title,`${formatNumber(questionCount(topic.id,references))} 道题`,null,'h2'),
     mathTopicTiers(books, topic.id, query, ctx.events),
     references.length > 0 && el('details',{class:'book-shelf'},
       el('summary',{},'分层补充 · 只读 · '+references.length+' 题'),
@@ -212,9 +188,7 @@ export async function mathCourse(ctx, id, query) {
         const matches = references.filter(row=>row.tier===tier.id);
         return matches.length ? [section(tier.label, rows(matches.map(row=>rowLink(row.label,row.path,
           '', '只读', row.type === 'bank' ? {stageReference:topic.id} : undefined))))] : [];
-      })),
-    formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
-      `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash }))))), stages);
+      })));
 }
 
 export async function economicsCourse(ctx) {
