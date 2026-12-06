@@ -29,8 +29,9 @@ export function mathAuditArchive() {
   };
   function draw(){
     const q=search.value.trim().toLocaleLowerCase();
-    const items=archiveRecords.filter(r=>(!picker.value||r[1]===picker.value)
-      && (!q||[r[0],r[3],r[4],r[6]].some(x=>x.toLocaleLowerCase().includes(q))));
+    const group=archiveRecords.filter(r=>!picker.value||r[1]===picker.value);
+    const exact=q && group.find(r=>r[0].toLocaleLowerCase()===q);
+    const items=exact?[exact]:group.filter(r=>!q||[r[0],r[3],r[4],r[6]].some(x=>x.toLocaleLowerCase().includes(q)));
     const pages=Math.max(1,Math.ceil(items.length/size));
     page=Math.min(Math.max(page,0),pages-1);
     status.textContent=items.length+' 道 · 第 '+(page+1)+' / '+pages+' 页';
