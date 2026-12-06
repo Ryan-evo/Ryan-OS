@@ -18,4 +18,6 @@
 
 - [v1.6 · 高数分层与首屏提速](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.6)（GitHub Pages 回退点）
 
-- [v1.7 · 专注练习](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7)（GitHub Pages 当前版本）
+- [v1.7 · 专注练习](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7)（GitHub Pages 回退点）
+
+- [v1.7.1 · 高数目录返回](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7.1)（GitHub Pages 当前版本）
