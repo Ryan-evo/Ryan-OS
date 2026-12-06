@@ -360,9 +360,9 @@ export async function renderPractice(ctx, module, kind, id, query) {
   const paper=origin && link('定位真题原图','/past-papers/'+encodeURIComponent(row.paper_group_id),{focus:row.id},'button');
   return el('div', { class: 'question-page',
     ...(focused && {'data-math-topic':focused.scope,'data-math-tier':focused.band,'data-math-question-title':title}) },
-    base, heading(title, source, el('div',{class:'actions'},paper,editQuestionLink(row)), focused ? 'h2' : 'h1'),
+    base, heading(title, source, el('div',{class:'actions'},paper,editQuestionLink(row))),
     archived && message(row.reason, 'warn'),
-    questionCard(ctx, row, prompt, { previous, next, back }),
+    questionCard(ctx, row, prompt, { previous, next, back: focused ? null : back }),
     shortSource && row.source && row.source !== shortSource &&
       el('details', {class:'question-origin'}, el('summary', {}, '题目来源'), el('p', {class:'muted'}, row.source)));
 }

@@ -50,7 +50,7 @@ export async function mathPracticeFrame(ctx, content) {
   const topic = chapter?.topics.find(t => t.id === mathTopic);
   if (!topic) return content;
   const trail = [...mathTrail(stage, chapter, topic, mathTier), [mathQuestionTitle]];
-  return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(trail), content), stages);
+  return el('div', {class:'math-question-focus'}, mathDirectoryNav(trail), content);
 }
 
 function leafCount(topics) {
