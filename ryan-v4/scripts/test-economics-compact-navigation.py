@@ -26,7 +26,7 @@ with sync_playwright() as pw:
                 ('micro','微观经济学','ghy.micro.e8.c01','引论','ghy.micro.e8.c01.s01','人类经济活动与经济学的由来和演变'),
                 ('macro','宏观经济学','ghy.macro.e8.c12','宏观经济的基本指标及其衡量','ghy.macro.e8.c12.s02','国内生产总值及其核算方法'),
             ]:
-                main.get_by_role('link',name=book,exact=True).click()
+                main.locator(f'a[href="#/book/{domain}"]').click()
                 expect(main.get_by_role('heading',name='章节目录')).to_be_visible(timeout=25000)
                 concise()
                 expect(back).to_have_text('返回')
