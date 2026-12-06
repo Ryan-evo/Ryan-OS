@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.REVIEWED_RELEASE == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || '94c701bdc803075a112801d7e2ab7628bee0edcf' }}
+          ref: ${{ env.REVIEWED_RELEASE == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || 'c9439d631e5ca581c7ce98c1fdc6f33e3de87fe6' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
