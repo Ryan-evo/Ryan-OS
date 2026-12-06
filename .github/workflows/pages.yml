@@ -1,10 +1,7 @@
 name: Publish Ryan-OS Pages
-run-name: Publish Ryan-OS Pages (${{ inputs.release || 'v1.7' }})
+run-name: Publish Ryan-OS Pages (${{ inputs.release }})
 
 on:
-  push:
-    branches: [main]
-    paths: ['docs/v1.7-focused-study.md']
   workflow_dispatch:
     inputs:
       release:
@@ -23,14 +20,13 @@ on:
           - classic
 
 env:
-  REVIEWED_RELEASE: ${{ inputs.release || 'v1.7' }}
+  REVIEWED_RELEASE: ${{ inputs.release }}
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == '[CF-Pages-Skip] Publish Ryan-OS v1.7 to GitHub Pages'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -118,36 +114,3 @@ jobs:
       - name: Publish the reviewed artifact
         id: deploy
         uses: actions/deploy-pages@v4
-
-  verify-v17:
-    if: github.event_name == 'push'
-    needs: deploy
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Verify live release and archived Cloudflare version
-        run: |
-          set -euo pipefail
-          gh_base=https://ryan-evo.github.io/Ryan-OS
-          for attempt in {1..24}; do
-            if curl -fsSL "$gh_base/?verify-v17=$attempt" -o /tmp/live-index &&
-                grep -Fq 'data-release="v1.7"' /tmp/live-index; then break; fi
-            sleep 10
-          done
-          grep -Fq 'data-release="v1.7"' /tmp/live-index
-          curl -fsSL "$gh_base/study-resources/install.json" -o /tmp/bank.json
-          echo 'b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6  /tmp/bank.json' | sha256sum -c
-          curl -fsSL 'https://ryan-os.pages.dev/' -o /tmp/cf-index
-          curl -fsSL 'https://0456b6a2.ryan-os.pages.dev/' -o /tmp/cf-classic
-          cmp /tmp/cf-index /tmp/cf-classic
-      - name: Archive the verified v1.7 snapshot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if gh release view v1.7 >/dev/null 2>&1; then
-            test "$(gh api "repos/$GH_REPO/git/ref/tags/v1.7" --jq .object.sha)" = "$GITHUB_SHA"
-          else
-            gh release create v1.7 --target "$GITHUB_SHA" --title 'Ryan-OS / CLASSIC v1.7' --notes '高数知识点与专项训练统一分档；选题不提前显示解法提示，同档练习不串题。题库与学习记录格式不变。'
-          fi

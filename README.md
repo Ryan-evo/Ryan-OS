@@ -16,4 +16,6 @@
 
 - [v1.5 · 精简学习首页](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.5)（GitHub Pages 回退点）
 
-- [v1.6 · 高数分层与首屏提速](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.6)（GitHub Pages 当前版本）
+- [v1.6 · 高数分层与首屏提速](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.6)（GitHub Pages 回退点）
+
+- [v1.7 · 专注练习](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7)（GitHub Pages 当前版本）
