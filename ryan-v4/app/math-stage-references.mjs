@@ -1,3 +1,4 @@
+import { completionRefs } from './math-completion-index.mjs';
 // Independently re-solved placement batch. Never changes grading or normal exercise queues.
 const reviewed = {
   "bankHash": "83c42fc92a947cc9d8abccc62f828da4f3c279b57307c0d2ab5b6f88d88dce97",
@@ -5265,5 +5266,7 @@ export function mathStageReferences(topic, bankHash, books) {
     const original=entries.get(row.id);
     return {...row,path:'/practice/math/question/'+encodeURIComponent(row.id),
       label:({'ZY':'张宇1000题','LL':'李林880题','PE':'上海插班生真题','HUALI':'华理补充真题'})[original.source_bank]+' · '+(original.original_chapter || '')+' · 第 '+original.number+' 题'};
-  });
+  }).concat(completionRefs.filter(row=>row.topicId===topic).map(row=>({
+    ...row,type:'review117',path:'/math-reviewed/'+encodeURIComponent(row.id),
+  })));
 }

@@ -181,7 +181,7 @@ export async function mathCourse(ctx, id, query) {
           { scope:'sourcebook:'+JSON.stringify([source,chapter]), title:chapter }))));
     });
     const panel = el('div', {},
-      el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
+      el('div',{class:'filters'},search,link('复核总档','/math-audit-archive',{},'button')),el('div',{class:'subject-columns'},el('div',{},directory,found),
         section('按原书学习',shelves,originalShelf)));
     return mathHub(ctx, 'practice', panel, stages);
   }

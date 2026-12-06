@@ -569,6 +569,8 @@ async function page(ctx, path, query) {
   if (route === 'rewards' || route === 'dogs') return (await import('./companion.mjs')).rewardsPage(ctx);
   if (route==='round') return (await courses()).mathHub(ctx, 'round', await (await import('./math-extras.mjs')).roundPage(ctx));
   if (localPackage && route==='question-edit')return (await import('./question-edit.mjs')).questionEditPage(ctx,a,b,query.get('mode'));
+  if (route==='math-audit-archive')return (await import('./math-audit-archive.mjs')).mathAuditArchive();
+  if (route==='math-reviewed')return (await import('./math-completion-page.mjs')).completionPage(ctx,a);
   if (route==='legacy-exams')return (await import('./legacy-exams.mjs')).legacyExamPage(ctx,a,b,query);
   if (route==='past-papers') return (await courses()).mathHub(ctx, 'papers', await (await import('./math-extras.mjs')).pastPapersPage(ctx,a,query.get('focus')));
   if (route==='search') return (await import('./search.mjs')).searchPage(ctx,query);

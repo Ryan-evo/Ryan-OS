@@ -24,7 +24,7 @@ async function load(name){
   if(!result.ok)throw new Error('本机原卷资料暂不可用。请在设置中检查离线就绪。');
   return result.json();
 }
-function sourceText(content, active){
+export function sourceText(content, active){
   return (content||'').split(/(!\[[^\]]*\]\(assets\/figures\/[\w.-]+\))/g).map(part=>{
     const figure=/^!\[([^\]]*)\]\(assets\/figures\/([\w.-]+)\)$/.exec(part);
     if(!figure)return part && textMath(part);
