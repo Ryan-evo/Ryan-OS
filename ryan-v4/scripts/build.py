@@ -14,7 +14,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'app'
-APP_RELEASE = 'v1.7'
+APP_RELEASE = 'v1.7.1'
 # Keep this allowlist narrow. Each file is an exact block from the approved
 # public bundle, not a separate or reclassified question bank.
 QUICK_START_KEYS = ('catalog:math', 'directory:math', 'classification:math',

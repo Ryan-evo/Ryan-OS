@@ -17,6 +17,15 @@ function mathList(title, items, descriptor, path) {
     rowLink(x.title, `${path}/${encode(x.id)}`, descriptor(x), `${formatNumber(x.count)} 题`))));
 }
 
+function mathDirectoryNav(trail) {
+  const [parent, path] = trail.at(-2);
+  return el('div', { class: 'math-directory-nav' },
+    el('a', { class: 'math-up-link', href: href(path), title: `返回${parent}`,
+      'aria-label': `返回上一层：${parent}` },
+      el('span', { class: 'math-up-chevron', 'aria-hidden': 'true' }), '返回上一层'),
+    crumbs(...trail));
+}
+
 function leafCount(topics) {
   const parents = new Set(topics.map(topic => topic.parent_id));
   return topics.filter(topic => !parents.has(topic.id)).length;
@@ -160,7 +169,7 @@ export async function mathCourse(ctx, id, query) {
     const directory = chapter
       ? mathList('知识点', withCounts(chapter.topics.filter(t => t.parent_id === chapter.id)), () => '', '/math')
       : mathList('章节', withCounts(stage.chapters), c => `${leafCount(c.topics)} 个叶级考点`, '/math');
-    return el('div', {}, crumbs(...nav),
+    return el('div', {}, mathDirectoryNav(nav),
       heading(current.title, !chapter && `${formatNumber(count)} 道候选自练题`), directory);
   }
 
@@ -172,7 +181,7 @@ export async function mathCourse(ctx, id, query) {
   nav.push([chapter.title, `/math/${encode(chapter.id)}`], ...ancestors, [topic.title]);
   const children = chapter.topics.filter(t => t.parent_id === topic.id);
   const formulaCards = (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id));
-  return el('div', {}, crumbs(...nav), heading(topic.title, `${formatNumber(count)} 道题`,
+  return el('div', {}, mathDirectoryNav(nav), heading(topic.title, `${formatNumber(count)} 道题`,
     formulaCards.length > 0 && el('div', { class: 'head-actions' },
       link('公式卡', '/formulas', { topic: topic.id }, 'button'))),
     topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),

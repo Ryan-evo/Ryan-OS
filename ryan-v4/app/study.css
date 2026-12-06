@@ -109,6 +109,18 @@ p + p { margin-top: .65em; }
 .subject-card h3 { font-size: 1.25rem; }
 .subject-card p, .subject-card small { color: var(--soft); font-size: .86rem; }
 .subject-card small { margin-top: auto; padding-top: 10px; font-weight: 660; }
+.math-directory-nav { margin-bottom: .35rem; }
+.math-up-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+  min-height: 44px; padding-inline: .78rem; margin-bottom: .55rem;
+  border: 1px solid var(--line); border-radius: .65rem; background: var(--panel);
+  color: var(--ink); font-size: .875rem; font-weight: 640; text-decoration: none;
+}
+.math-up-link:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.math-up-chevron {
+  display: inline-block; width: .42rem; height: .42rem; border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px; transform: rotate(45deg);
+}
 .page-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 13px; margin: 4px 0 24px; }
 .page-head p { margin-top: 8px; font-size: .93rem; }
 .breadcrumbs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: -8px 0 18px; color: var(--soft); font-size: .84rem; }
