@@ -1,3 +1,4 @@
+import { mathStageReferences } from './math-stage-references.mjs';
 import { distinctMathTasks, mathTier, mathTiers } from './math-tiers.mjs';
 import {editQuestionLink} from './question-edit.mjs';
 import { publicOnline, readResource, recordEvent, recordEvents } from './storage.mjs';
@@ -320,6 +321,28 @@ export async function renderPractice(ctx, module, kind, id, query) {
   const catalog = await ctx.catalog(module);
   const row = catalog.find(x => x.id === id);
   if (!row) return message('未找到此条目。请返回目录。', 'warn');
+  const supplementalTopic = query.get('stageReference');
+  if (module === 'math' && supplementalTopic) {
+    const match = mathStageReferences(supplementalTopic, ctx.active?.hash, catalog)
+      .find(item => item.id === id && item.type === 'bank');
+    if (!match) return message('这道题不在当前知识点的只读补充中。', 'warn');
+    const back = link('返回知识点', '/math/'+encodeURIComponent(supplementalTopic), {}, 'button');
+    const prompt = await readResource(ctx.active, 'prompt', id);
+    if (!prompt) return el('div', {}, back, message('题目资料暂不可用。', 'warn'));
+    const result = el('div', {class:'answer-slot', 'aria-live':'polite'});
+    return el('div', {class:'question-page'}, back, heading(match.label),
+      el('article', {class:'study-card'}, message('分层补充 · 只读，不记录作答或正确率。'),
+        textMath(prompt.stem), images(ctx.active,prompt.images,true),
+        prompt.options?.map(o=>el('p',{},o.label+' · ',textMath(o.text,'span'))),
+        button('查看复核解析',async()=> {
+          try {
+            const item = await readResource(ctx.active,'answer',id);
+            result.replaceChildren(el('p',{},match.reason),reference(ctx,item,prompt.options));
+          } catch(error) {
+            result.replaceChildren(message('原题解析暂不可用，请重试。','warn'));
+          }
+        }), result));
+  }
   const flow = adjacent(catalog, module, query, id, ctx.events);
   if (flow.retry) {
     const targets = new Set(kind === 'passage' ?

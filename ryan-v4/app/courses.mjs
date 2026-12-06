@@ -1,6 +1,7 @@
 import { readResource } from './storage.mjs';
 import { legacyExamShelf } from './legacy-exams.mjs';
 import { mathTopicTiers } from './practice.mjs';
+import { mathStageReferences } from './math-stage-references.mjs';
 import { button, crumbs, definition, el, formula, heading, href, kindNames, link, message, modules, rowLink, rows,
   section, textMath, values } from './ui.mjs';
 
@@ -196,6 +197,7 @@ export async function mathCourse(ctx, id, query) {
   }
 
   const children = chapter.topics.filter(t => t.parent_id === topic.id);
+  const references = mathStageReferences(topic.id, ctx.active?.hash, books);
   const formulaCards = (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id));
   return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(nav), heading(topic.title, `${formatNumber(count)} 道题`,
     formulaCards.length > 0 && el('div', { class: 'head-actions' },
@@ -203,6 +205,11 @@ export async function mathCourse(ctx, id, query) {
     topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
     children.length > 0 && mathList('子知识点', withCounts(children), () => '', '/math'),
     mathTopicTiers(books, topic.id, query, ctx.events),
+    references.length > 0 && el('details',{class:'book-shelf'},
+      el('summary',{},'分层补充 · 只读 · '+references.length+' 题'),
+      rows(references.map(row=>rowLink(row.label,row.path,
+        ({core:'方法打底',applied:'标准应用',stretch:'综合突破'})[row.tier], '只读',
+        row.type === 'bank' ? {stageReference:topic.id} : undefined)))),
     formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
       `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash }))))), stages);
 }
