@@ -438,15 +438,16 @@ function subjectCard(title, symbol, count, tagline, path, color) {
 async function home(ctx) {
   const counts=ctx.active?.counts || publicBankSummary?.counts;
   const state=planningState(ctx.events),today=dateOf();
-  const recent=ctx.events.filter(e=>['view','submit','submit-assisted','formula','resume','draft','session','photo'].includes(e.type))
+  const recent=ctx.events.filter(e=>['view','submit','submit-assisted','formula','resume','draft','session','photo'].includes(e.type) &&
+    typeof e.route === 'string' && /^#\/(practice|training|formula|book)\/[^?#]+/.test(e.route))
     .sort((a,b)=>b.at.localeCompare(a.at))[0];
   const resume=recent && (counts || publicOnline) ?
-    el('a',{class:'button primary',href:recent.route},'继续上次学习') :
-    link('快速开始','/questions/math',{},'button primary');
+    el('a',{class:'button primary',href:recent.route},'继续上次学习') : null;
+  const quick=link('快速开始','/questions/math',{},resume?'button':'button primary');
   const weekDate=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date());
   const hero=el('header',{class:'desk-header'},
     el('div',{},el('p',{class:'desk-date'},weekDate),el('h1',{},'Ryan-OS'),el('p',{class:'desk-intro'},'2027 华东理工大学插班生 · 市场营销')),
-    el('div',{class:'actions'},resume,link('搜题','/search',{},'button')));
+    el('div',{class:'actions'},resume,quick,link('搜题','/search',{},'button')));
   const cards=el('div',{class:'subject-grid'},
     subjectCard('高等数学','∫',counts && counts.modules.math.toLocaleString()+' 题','考纲章节与公式卡','/math','math'),
     subjectCard('经济学','¥',counts && (counts.modules.economics_choice+counts.modules.economics_definition).toLocaleString()+' 题',

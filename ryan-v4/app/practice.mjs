@@ -173,14 +173,43 @@ function previousQueue(from) {
   if (activeQueues.has(from)) return activeQueues.get(from);
   try { return JSON.parse(sessionStorage.getItem(`ryan-v4-order:${from}`) || 'null'); } catch { return null; }
 }
-function adjacent(catalog, module, query, key) {
-  const from = extractRoute(query.get('from'));
+function isRetryRoute(route) {
+  return new URLSearchParams(extractRoute(route).split('?').slice(1).join('?')).get('retry') === '1';
+}
+
+function openRetryEvents(events, targets) {
+  // Keep only an unfinished retry, never the original answer or a completed retry.
+  const open = new Map();
+  const relevant = events.filter(event => targets.has(event.target) && isRetryRoute(event.route));
+  for (const event of relevant.sort((a, b) => a.at.localeCompare(b.at))) {
+    if (['submit', 'submit-assisted'].includes(event.type)) open.delete(event.target);
+    if (event.type === 'draft' || event.type === 'view') {
+      if (!open.has(event.target)) open.set(event.target, []);
+      open.get(event.target).push(event);
+    }
+  }
+  return [...open.values()].flat();
+}
+
+function adjacent(catalog, module, query, key, events) {
+  const retry = query.get('retry') === '1';
+  const from = extractRoute(query.get('from')) || (retry ? '#/mistakes' : '');
   const order = previousQueue(from);
-  const fallback = queryRows(catalog, module, query.get('scope'), query.get('archive') === '1');
   const byId = new Map(catalog.map(row => [row.id, row]));
-  const list = Array.isArray(order) ? order.map(id => byId.get(id)).filter(Boolean) : fallback;
+  let list;
+  if (retry && from === '#/mistakes') {
+    const missed = events.filter(e => e.type === 'submit' && e.result === 'incorrect');
+    const historical = [...missed].sort((a, b) => b.at.localeCompare(a.at)).map(e => e.target);
+    const missedIds = new Set(historical);
+    list = [...new Set(Array.isArray(order) ? order : historical)]
+      .filter(id => missedIds.has(id)).map(id => byId.get(id))
+      .filter(row => row && row.kind === 'question' && !row.passageId && row.submit && canSee(row));
+  } else {
+    list = Array.isArray(order) ? order.map(id => byId.get(id)).filter(Boolean) :
+      queryRows(catalog, module, query.get('scope'), query.get('archive') === '1');
+  }
   const position = list.findIndex(row => row.id === key);
-  return {from,position,total:list.length,
+  return {from, retry, position,total:list.length,
     previous:position>0?list.slice(0,position).findLast(canSee):null,
     next:position>=0?list.slice(position+1).find(canSee):null};
 }
@@ -194,21 +223,24 @@ async function savePracticeResult(write) {
 }
 
 export async function renderPractice(ctx, module, kind, id, query) {
-  if (query.get('retry')==='1') {
-    ctx = {...ctx, events:[]};
-
-  }
   const catalog = await ctx.catalog(module);
   const row = catalog.find(x => x.id === id);
   if (!row) return message('未找到此条目。请返回目录。', 'warn');
-  const flow = adjacent(catalog, module, query, id);
+  const flow = adjacent(catalog, module, query, id, ctx.events);
+  if (flow.retry) {
+    const targets = new Set(kind === 'passage' ?
+      catalog.filter(question => question.passageId === row.id).map(question => question.id) : [row.id]);
+    ctx = {...ctx, events:openRetryEvents(ctx.events, targets)};
+  }
   const archived = row.state !== 'candidate';
-  const back = flow.from ? el('a', { href: flow.from, class: 'button' }, '返回目录') :
+  const back = flow.from ? el('a', { href: flow.from, class: 'button' },
+    flow.from === '#/mistakes' ? '返回错题回炉' : '返回目录') :
     link('返回目录', `/questions/${module}`, { archive: archived ? '1' : '' }, 'button');
   const queueLink=(neighbor,label,style)=>flow.from!=='#/search' && neighbor &&
-    link(label,routeFor(neighbor),{from:flow.from,scope:query.get('scope')||'',archive:query.get('archive')||''},style);
-  const previous=queueLink(flow.previous,row.kind==='passage'?'上一篇':'上一题','button');
-  const next=queueLink(flow.next,row.kind==='passage'?'下一篇':'下一题','button next-question');
+    link(label,routeFor(neighbor),{from:flow.from,scope:query.get('scope')||'',archive:query.get('archive')||'',
+      retry:flow.retry?'1':undefined},style);
+  const previous=queueLink(flow.previous,flow.retry?'上一道错题':row.kind==='passage'?'上一篇':'上一题','button');
+  const next=queueLink(flow.next,flow.retry?'下一道错题':row.kind==='passage'?'下一篇':'下一题','button next-question');
   const base = crumbs(['首页', '/'], [modules[module], subjectPath[module]],
     [row.kind === 'passage' ? '文章与小题' : name(row)]);
   const source = [row.source, row.kind === 'question' && questionLabel(row.question_type),
@@ -323,9 +355,12 @@ export function manualReview(ctx, attempt) {
 }
 
 function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
-  const lastAttempt = ctx.events.filter(e=>e.target===row.id && ['draft','submit','submit-assisted'].includes(e.type))
-    .sort((a,b)=>b.at.localeCompare(a.at))[0];
   const route = location.hash;
+  const relevant = ctx.events.filter(e => e.target === row.id && isRetryRoute(e.route) === isRetryRoute(route));
+  const lastAttempt = relevant.filter(e=>['draft','submit','submit-assisted'].includes(e.type))
+    .sort((a,b)=>b.at.localeCompare(a.at))[0];
+  const lastSubmitAt = relevant.filter(e => ['submit','submit-assisted'].includes(e.type))
+    .reduce((last, e) => last > e.at ? last : e.at, '');
   const priorSubmission = lastAttempt?.type === 'draft' ? lastAttempt.value : '';
   const card = el('article', { class: 'study-card', id: `q-${row.id}`, tabindex: '-1' });
   const validation = el('p', { class: 'muted form-status', role: 'status' });
@@ -341,16 +376,17 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
       priorSubmission);
   const submit = el('button', { type: 'submit', class: 'button primary' }, '提交答案');
   const view = button('查看答案', () => reveal('view'));
-  const actions = el('div', { class: 'actions' }, row.submit && submit, view, retry, previous, next, back);
+  const actions = el('div', { class: 'actions' }, row.submit && submit, view, retry);
+  const navigation = el('nav', { class: 'actions end-actions', 'aria-label': '题目导航' }, previous, next, back);
   const form = el('form', {}, row.submit && field, validation, saveStatus, actions);
   const requiredIds = prompt.images?.filter(id => id.includes(':crop:')) || [];
   const introImages = prompt.figureRequired ? (requiredIds.length ? requiredIds : prompt.images) : [];
   const availableSources = prompt.images?.filter(id => !introImages.includes(id));
   const questionPictures = images(ctx.active, introImages);
   card.append(el('div', { class: 'question-stem' }, textMath(prompt.stem)), questionPictures || '',
-    images(ctx.active, availableSources, true) || '', form, answer);
+    images(ctx.active, availableSources, true) || '', form, answer, navigation);
   let busy = false;
-  let explicitView = false;
+  let explicitView = relevant.some(e => e.type === 'view' && e.at >= lastSubmitAt);
   let draftWrites = Promise.resolve();
   let lastDraft = priorSubmission;
   const fieldValue = () => choices ? [...field.querySelectorAll('input:checked')].map(i=>i.value).join(',') : field.value;
@@ -404,6 +440,7 @@ function questionCard(ctx, row, prompt, { previous, next, back } = {}) {
         attempt = await recordEvent(type, row.id, value, route, item?.revision,
           item?.gradeBasis === 'reference' ? undefined : result);
         if (attempt) ctx.events.push(attempt);
+        if (mode === 'submit') explicitView = false;
         saveStatus.textContent = mode === 'submit' ? '本次作答已保存。' : '已记录为查看答案。';
       } catch (error) {
         saveStatus.textContent = error.name === 'QuotaExceededError' ? '本机存储空间不足，本次结果未保存。' :

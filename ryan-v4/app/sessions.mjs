@@ -1,7 +1,7 @@
 import {planningState} from './planning.mjs';
 import {reviewStatus,nextSlot} from './review-state.mjs';
 import {dateOf} from './reward-dates.mjs';
-import {manualReview, reference, passageParagraphs} from './practice.mjs';
+import {manualReview, queueOrder, reference, passageParagraphs} from './practice.mjs';
 import {button,distinctQuestionTasks,el,heading,link,rows,rowLink,section,textMath,modules,images,questionLabel} from './ui.mjs';
 import {readResource,recordEvent,saveSessionAction,attachPhoto,photoBlob} from './storage.mjs';
 
@@ -43,13 +43,26 @@ export async function historyPage(ctx, wrongOnly) {
     return [extract,select(label,[['','全部'+label],...options.map(x=>[x,x])])];
   });
   let count=20;
+  const key = 'ryan-v4-history-filters:'+(wrongOnly?'mistakes':'history');
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
+    for (const [i, [, control]] of filters.entries()) {
+      if ([...control.options].some(option => option.value === saved.filters?.[i])) control.value = saved.filters[i];
+    }
+    dueOnly.checked = wrongOnly && saved.dueOnly === true;
+    if (Number.isSafeInteger(saved.count) && saved.count >= 20) count = Math.min(saved.count, Math.max(20, entries.length));
+  } catch {}
   const results=el('div');
   function draw() {
     const visible=entries.filter(x=>!dueOnly.checked || nextSlot(reviews[x.event.target])?.date<=dateOf()).filter(x=>filters.every(([extract,control])=>!control.value||control.value===extract(x)));
+    try {
+      sessionStorage.setItem(key, JSON.stringify({count,dueOnly:dueOnly.checked,filters:filters.map(([, control])=>control.value)}));
+    } catch {}
+    if (wrongOnly) queueOrder('#/mistakes', visible.map(({event}) => event.target));
     results.replaceChildren(rows(visible.slice(0,count).map(({event:e,row,errors,first})=>{
       const itemId = row?.passageId || e.target;
       const path=row ? '#/practice/'+row.module+'/'+(row.passageId?'passage':'question')+'/'+encodeURIComponent(itemId) : e.route;
-      const url=wrongOnly&&row ? path+'?retry=1&focus='+encodeURIComponent(row.id) : '#/attempt/'+e.id;
+      const url=wrongOnly&&row ? path+'?'+new URLSearchParams({retry:'1',focus:row.id,from:'#/mistakes'}) : '#/attempt/'+e.id;
       const entry = el('a',{class:'directory-row',href:url},el('span',{},row?.title || e.target,
         el('small',{},new Date(e.at).toLocaleString()+' · '+(e.id===first.id?'首次':'复练'))),
         el('span',{},wrongOnly?'错 '+errors+' 次 · 复练':e.result==='correct'?'正确':e.result==='incorrect'?'错误':'已作答'));

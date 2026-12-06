@@ -79,7 +79,7 @@ def property_example(page, topic, listing, stage, chapter):
     print('提交并显示解析', question, flush=True)
 
 
-def run(browser, build, mount, viewport):
+def run(browser, build, mount, viewport, expected_release):
     with base.serve(build, mount) as (url, _, _, _):
         mobile = viewport['width'] < 600
         context = browser.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile)
@@ -155,7 +155,7 @@ def run(browser, build, mount, viewport):
         expect(main.get_by_role('heading', name='错题回炉', exact=True)).to_be_visible()
         expect(main.locator(f'a[href^="{question}?retry=1"]')).to_be_visible()
         base.navigate(page, '#/settings')
-        expect(main.get_by_text('网站版本 v1.3', exact=True)).to_be_visible()
+        expect(main.get_by_text(f'网站版本 {expected_release}', exact=True)).to_be_visible()
         context.close()
         print(mount, viewport['width'], 'px · 6 阶段、11 章节、11 知识点与子知识点/空状态通过', flush=True)
 
@@ -163,12 +163,13 @@ def run(browser, build, mount, viewport):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path)
+    parser.add_argument('--expected-release', default='v1.3')
     args = parser.parse_args()
     with sync_playwright() as playwright, playwright.chromium.launch(channel='chromium') as browser:
-        run(browser, args.build, '/', {'width': 1280, 'height': 900})
+        run(browser, args.build, '/', {'width': 1280, 'height': 900}, args.expected_release)
         phone = {'width': 390, 'height': 844}
-        run(browser, args.build, '/', phone)
-        run(browser, args.build, '/Ryan-OS/', phone)
+        run(browser, args.build, '/', phone, args.expected_release)
+        run(browser, args.build, '/Ryan-OS/', phone, args.expected_release)
 
 
 if __name__ == '__main__':
