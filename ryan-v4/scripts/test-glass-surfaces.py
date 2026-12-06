@@ -46,7 +46,10 @@ with sync_playwright() as pw, serve(Path(argv[1]), '/Ryan-OS/') as (base, *_):
         assert 'blur(' in css(sidebar,'backdrop-filter')
         assert css(page.locator('.desk-home .subject-card').first,'backdrop-filter') == 'none'
         assert css(page.locator('.desk-home .subject-card').first,'background-color') == (
-            'rgb(29, 41, 39)' if dark else 'rgb(252, 254, 252)')
+            'rgb(34, 34, 37)' if dark else 'rgb(255, 254, 250)')
+        assert css(page.locator('html'), 'background-color') == (
+            'rgb(26, 26, 27)' if dark else 'rgb(248, 247, 244)')
+        assert css(page.locator('body'), 'background-image') == 'none'
         assert sidebar.get_by_role('link', name='高等数学').bounding_box()['height'] >= 44
         shot(page, f'home-{width}-{dark}')
         sidebar.get_by_role('link',name='高等数学').click()
