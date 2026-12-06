@@ -764,7 +764,7 @@ export async function backupLearning(appearance = 'auto') {
 async function readBackup(file) {
   const backup = JSON.parse(await file.text());
   check(backup.format === studyFormat && [1,2,3].includes(backup.version) && Array.isArray(backup.events),
-    '请选择 Ryan-OS V4 的学习备份。');
+    '请选择 Ryan-OS 的学习备份文件。');
   if (backup.version >= 2) {
     const { sha256, ...payload } = backup;
     check(await sha(new TextEncoder().encode(JSON.stringify(payload))) === sha256,'备份摘要校验失败。');

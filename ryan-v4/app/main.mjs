@@ -171,7 +171,7 @@ function personalLogin() {
   return form;
 }
 
-function publicDownloadControls(active) {
+function publicDownloadControls(active, recovery) {
   const status = el('p',{role:'status',class:'muted'});
   const size = el('p',{class:'muted'},'正在读取离线下载大小…');
   const result = el('p',{role:'status',class:'install-result'});
@@ -180,7 +180,14 @@ function publicDownloadControls(active) {
     pausePublicDownload();
     updateButtons();
   });
-  const download = button('下载完整题库供离线使用', async () => {
+  const download = button('下载完整题库供离线使用', startDownload, 'button primary');
+  const redownload = button('修复或更新离线题库', startDownload);
+  let availableSize = publicBankSummary?.size;
+  let cached = 0;
+  let bankNeedsRepair = false;
+  const partial = () => cached > 0 && (!active?.complete || cached < availableSize);
+
+  async function startDownload() {
     const request = downloadPublicResources();
     result.textContent = '';
     updateButtons();
@@ -196,16 +203,17 @@ function publicDownloadControls(active) {
       updateButtons();
     }
     if (result.isConnected) inspect();
-  });
-  let availableSize = publicBankSummary?.size;
-  let cached = 0;
-  const partial = () => cached > 0 && (!active?.complete || cached < availableSize);
+  }
 
   function updateButtons() {
     const state = publicDownloadState();
-    download.disabled = state !== 'idle';
-    download.textContent = '下载完整题库供离线使用';
-    if (state === 'idle' && partial()) download.textContent = '继续下载完整题库';
+    const complete = active?.complete && !bankNeedsRepair;
+    download.hidden = Boolean(complete);
+    redownload.hidden = !complete;
+    download.disabled = redownload.disabled = state !== 'idle';
+    download.textContent = bankNeedsRepair ? '重新下载离线题库' :
+      partial() ? '继续下载完整题库' : '下载完整题库供离线使用';
+    size.hidden = Boolean(complete);
     pause.hidden = state === 'idle';
     pause.disabled = state !== 'running';
     pause.textContent = state === 'pausing' ? '正在暂停…' : '暂停下载';
@@ -214,6 +222,30 @@ function publicDownloadControls(active) {
   let inspection = 0;
   async function inspect(repair = false) {
     const ticket = ++inspection;
+    if (active?.complete) {
+      status.textContent = '正在检查离线状态…';
+      try {
+        const verified = await offlineStatus();
+        if (ticket !== inspection) return;
+        if (verified) {
+          bankNeedsRepair = false;
+          const shell = await checkOfflineShell(repair);
+          if (ticket !== inspection) return;
+          status.textContent = shell.ready ? '完整离线就绪' : '题库已下载。' + shell.message;
+          updateButtons();
+          if (shell.ready && repair) result.textContent = '已核对当前离线题库和网页。';
+          return;
+        }
+        bankNeedsRepair = true;
+        status.textContent = '离线题库校验未通过。可继续在线学习，联网后修复离线题库。';
+        size.textContent = availableSize ? '完整题库约 ' + mib(availableSize) : '';
+        updateButtons();
+        return;
+      } catch (error) {
+        if (ticket === inspection) status.textContent = '暂时无法检查离线状态。' + error.message;
+        return;
+      }
+    }
     let online = false;
     let descriptor = publicBankSummary;
     if (navigator.onLine) {
@@ -228,28 +260,18 @@ function publicDownloadControls(active) {
     if (ticket !== inspection) return;
     availableSize = descriptor?.size;
     cached = cachedBytes;
-    const onlineStatus = online ? '可在线使用' : '暂时无法获取资源';
     size.textContent = availableSize ? '完整题库约 ' + mib(availableSize) +
       (partial() ? ' · 本机已缓存 ' + mib(cached) : '') : '暂时无法获取预计下载大小';
-    status.textContent = onlineStatus;
+    status.textContent = (online ? '可直接在线做题' : '暂时无法连接在线题库') +
+      (partial() ? ' · 离线下载未完成' : ' · 本机未下载完整题库');
     updateButtons();
-    if (partial()) status.textContent += ' · 已部分缓存';
-    if (!active?.complete) return;
-    status.textContent += ' · 正在检查离线就绪…';
-    try {
-      const verified = await offlineStatus();
-      const shell = verified && await checkOfflineShell(repair);
-      if (ticket !== inspection) return;
-      status.textContent = shell?.ready ? '完整离线就绪' : onlineStatus + ' · ' +
-        (shell?.message || '完整资源待修复，可重新下载。');
-    } catch (error) {
-      if (ticket === inspection) status.textContent = onlineStatus + ' · 无法检查离线状态。' + error.message;
-    }
   }
 
   updateButtons();
   inspect();
-  return el('div',{},size,status,el('div',{class:'actions'},download,pause,check),result);
+  return el('div',{},status,size,el('div',{class:'actions'},download,pause),result,
+    el('details',{'data-offline-tools':''},el('summary',{},'检查与修复'),
+      el('div',{class:'actions'},check,redownload), recovery));
 }
 
 async function settings() {
@@ -307,15 +329,27 @@ async function settings() {
     }
   });
   const storageInfo = el('p',{class:'muted',role:'status'});
+  const persistResult = el('p',{class:'muted',role:'status'});
   const persist = button('申请保留本机数据',async()=>{
-    try { await navigator.storage.persist(); await displayStorage(); }
-    catch(error){ storageInfo.textContent=error.message; }
+    persist.disabled = true;
+    persistResult.textContent = '正在向浏览器申请…';
+    try {
+      const granted = await navigator.storage.persist();
+      persistResult.textContent = granted ? '浏览器已同意保留本站数据。这不是备份。' :
+        '浏览器未同意长期保留。不影响现在做题，建议导出学习备份。';
+      await displayStorage();
+    } catch {
+      persistResult.textContent = '浏览器暂时无法处理这项申请。不影响做题或备份。';
+    } finally {
+      persist.disabled = false;
+    }
   });
   async function displayStorage(){
     const manager=navigator.storage;
     persist.hidden=!manager?.persist;
     const usage=await manager?.estimate?.();
     const durable=await manager?.persisted?.();
+    persist.hidden=typeof manager?.persist !== 'function' || (publicOnline && durable===true);
     const exported=localStorage.getItem(workspaceKey+'-last-export');
     storageInfo.textContent=[
       installed?.version && '资源版本 '+installed.version,
@@ -330,7 +364,7 @@ async function settings() {
   const exportButton = button('导出学习备份', async () => {
     try {
       const backup = await backupLearning(readTheme());
-      downloadJSON(backup, `Ryan-OS-V4-学习备份-${new Date().toISOString().slice(0, 10)}.json`);
+      downloadJSON(backup, `Ryan-OS-学习备份-${new Date().toISOString().slice(0, 10)}.json`);
       localStorage.setItem(workspaceKey+'-last-export',backup.exportedAt);
       await displayStorage();
       backupStatus.textContent = `已生成含 ${backup.events.length} 条记录的备份。可手动保存到 iCloud Drive。`;
@@ -338,7 +372,7 @@ async function settings() {
       backupStatus.textContent = '导出失败。' + error.message;
     }
   });
-  const backupInput = setupFileInput('恢复 V4 学习备份', 'application/json,.json', async file => {
+  const backupInput = setupFileInput('恢复学习备份', 'application/json,.json', async file => {
     try {
       const preview = await previewBackup(file);
       const themeChanged = preview.appearance !== undefined && preview.appearance !== readTheme();
@@ -367,7 +401,7 @@ async function settings() {
       if (!point) throw new Error('当前没有可撤销的恢复。');
       if (!confirm('将返回 '+new Date(point.at).toLocaleString()+' 导入前的学习记录和外观。继续前会先导出一份含后续作答的完整备份。')) return;
       const current=await backupLearning(readTheme());
-      downloadJSON(current,'Ryan-OS-V4-撤销前备份-'+Date.now()+'.json');
+      downloadJSON(current,'Ryan-OS-撤销前备份-'+Date.now()+'.json');
       const oldTheme=await rollbackLearning(point,current.events);
       setTheme(oldTheme);theme.value=readTheme();
       undo.hidden=true;
@@ -379,13 +413,18 @@ async function settings() {
   const resources = publicWorkspace && !publicOnline ? await resourceOverview() : null;
   const classification = installed?.mathClassification;
   return el('div', {}, heading('设置', '学习备份与外观'),
-    section('本机保存',storageInfo,persist,installed?.verifiedGroups &&
+    !publicOnline && section('本机保存',storageInfo,persist,persistResult,installed?.verifiedGroups &&
       el('details',{},el('summary',{},'查看分科校验记录'),el('ul',{},Object.entries(installed.verifiedGroups)
         .map(([group,bytes])=>el('li',{},group+' · 已回读 '+mib(bytes)))))),
     section('学习备份', el('div', { class: 'settings-card' },
-      el('p', {}, '把导出的 JSON 存到 iCloud Drive，再从另一台设备恢复。'),
+      el('p', {}, '备份学习记录、错题、草稿与外观，不包含题库。可把文件存到 iCloud Drive，在另一台设备恢复。'),
       el('div', { class: 'actions' }, exportButton, backupInput.label, undo), backupStatus)),
-    publicWorkspace && section('学习资源', el('div',{class:'settings-card'},
+    publicOnline && section('离线题库', el('div',{class:'settings-card'},
+      publicDownloadControls(installed, el('div',{},
+        el('p',{class:'muted'},'这台设备的离线题库与学习备份是分开的。'),
+        storageInfo, persist, persistResult,
+        el('details',{},el('summary',{},'从备用题库文件恢复'),browserInstall.label,installResult))))),
+    publicWorkspace && !publicOnline && section('学习资源', el('div',{class:'settings-card'},
       el('p',{},installed?.complete?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章。':
         personalSync?'登录一次后，本设备自动下载完整个人资料。':
         publicOnline?'可直接在线做题。也可以下载完整题库供离线使用。':'三科原创练习可以直接使用。私人备用包可在这里恢复。'),
@@ -401,7 +440,6 @@ async function settings() {
           ' 道 · 已有题目的叶级考点 '+classification.coveredLeaves+' / '+classification.leaves : '精准分类进度待接入'),
         el('li',{},installed?.checkedAt ? '最近完整校验 '+new Date(installed.checkedAt).toLocaleString('zh-CN') : '离线资源尚未完整校验'),
         cloudResources && el('li',{},cloudUpdateStatus || (navigator.onLine?'可在设置检查并下载新版':'离线，联网后检查更新'))),
-      publicOnline && publicDownloadControls(installed),
       el('div',{class:'actions'},!personalSync && browserInstall.label,personalSync && hasPersonalSession() &&
         button('检查更新',()=>updateCloud(false)),
         personalSync && hasPersonalSession() && button('校验或修复个人资源',()=>updateCloud(true)),
@@ -417,7 +455,8 @@ async function settings() {
           if (shell.ready) installation.hidden = true;
         } catch(e) { offline.textContent = e.message; }
       }), offline)),
-    section('外观', el('div', { class: 'settings-card' }, el('label', { class: 'theme-field' }, '主题', theme))));
+    section('外观', el('div', { class: 'settings-card' }, el('label', { class: 'theme-field' }, '主题', theme))),
+    publicOnline && el('p',{class:'muted'},'网站版本 '+(document.documentElement.dataset.release || '未记录')));
 }
 
 function subjectCard(title, symbol, count, tagline, path, color) {

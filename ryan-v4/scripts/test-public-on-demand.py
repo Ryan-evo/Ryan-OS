@@ -298,7 +298,12 @@ def offline_checks(browser, old, new):
 
         event_id = seed(page)
         state['fail_update'] = True
-        page.get_by_role('button', name='下载完整题库供离线使用').click()
+        offline_tools = page.locator('details[data-offline-tools]')
+        if offline_tools.count():
+            offline_tools.locator(':scope > summary').click()
+            offline_tools.get_by_role('button', name='修复或更新离线题库').click()
+        else:
+            page.get_by_role('button', name='下载完整题库供离线使用').click()
         expect(page.locator('main .install-result').first).to_contain_text('下载摘要不符')
         expect(page.get_by_text('完整离线就绪', exact=True)).to_be_visible(timeout=45_000)
         verify_seed(page, event_id)
