@@ -121,9 +121,11 @@ export function withMathScopes(catalog, stages, classification) {
         ...(decision.parts || []).filter(part => part.status === 'in_scope').map(part => part.primary_topic_id)])] : []
       : [row.topicId, ...(row.auxiliaryTopicIds || [])];
     const syllabusScopeIds = [...new Set(topicIds.flatMap(id => locations.get(id) || []))];
+    const excluded = status === 'out_of_scope';
+    const blocked = trainingBlocked.has(row.id) || excluded;
     return {...row, ...(decisions && {mathClassificationStatus:status, mathTaskId:taskIds.get(row.id)}),
-      ...(trainingBlocked.has(row.id) && {submit:false, grade:false, state:'pending',
-        reason:decision?.reason || row.reason}),
+      ...(blocked && {submit:false, grade:false, state:'pending',
+        reason:decision?.reason || row.reason || (excluded ? '考纲外归档，只供查阅。' : '质量待核，只供查阅。')}),
       ...(primary && {topicId:primary,topicName:titles.get(primary),auxiliaryTopicIds:auxiliary}),
       syllabusScopeIds, syllabusTopicIds:topicIds.filter(id => titles.has(id)),
       syllabusTopicNames:topicIds.map(id => titles.get(id)).filter(Boolean)};
@@ -180,8 +182,8 @@ export async function mathCourse(ctx, id, query) {
     const held = books.filter(row => row.mathClassificationStatus === 'in_scope' && row.state === 'pending').length;
     const panel = el('div', {},
       el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
-        section('按原书学习',shelves,showLegacy && rowLink('考研原卷','/legacy-exams'),archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
-          '/questions/math',{scope:'outside-syllabus',title:'超纲归档'}),
+        section('按原书学习',shelves,showLegacy && rowLink('考研原卷','/legacy-exams','按年份、科目查找 · 保留原题号'),archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
+          '/questions/math',{scope:'outside-syllabus',title:'超纲归档',archive:'1'}),
         held > 0 && link(`质量待核 · ${formatNumber(held)} 题`,
           '/questions/math',{scope:'quality-hold',title:'质量待核',archive:'1'}))));
     return mathHub(ctx, 'practice', panel, stages);

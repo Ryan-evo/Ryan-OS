@@ -14,13 +14,13 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'app'
-APP_RELEASE = 'v1.1.7.4'
+APP_RELEASE = 'v1.1.8'
 # Keep this allowlist narrow. Each file is an exact block from the approved
 # public bundle, not a separate or reclassified question bank.
 QUICK_START_KEYS = ('catalog:math', 'directory:math', 'classification:math',
                     'prompt:ZY:ZY2027-M1-A-00-006', 'answer:ZY:ZY2027-M1-A-00-006')
 FILES = ['index.html', 'manifest.webmanifest', 'study.css', 'main.mjs', 'ui.mjs', 'storage.mjs',
-         'math-tiers.mjs','review-state.mjs', 'review-page.mjs','progress.mjs','search.mjs','math-extras.mjs','legacy-exams.mjs','question-edit.mjs','browser-release.mjs','public-study.mjs', 'public-questions.mjs', 'public-math-directory.mjs', 'companion.mjs', 'planning.mjs', 'reward-dates.mjs', 'dogs/corgi.webp', 'dogs/samoyed.webp', 'dogs/retriever.webp', 'dogs/dachshund.webp', 'courses.mjs', 'sessions.mjs', 'practice.mjs', 'vendor/katex/LICENSE', 'vendor/katex/katex.mjs', 'vendor/katex/katex.min.css']
+         'math-tiers.mjs','review-state.mjs', 'review-page.mjs','progress.mjs','search.mjs','math-extras.mjs','legacy-exams.mjs','legacy-exam-audit.mjs','question-edit.mjs','browser-release.mjs','public-study.mjs', 'public-questions.mjs', 'public-math-directory.mjs', 'companion.mjs', 'planning.mjs', 'reward-dates.mjs', 'dogs/corgi.webp', 'dogs/samoyed.webp', 'dogs/retriever.webp', 'dogs/dachshund.webp', 'courses.mjs', 'sessions.mjs', 'practice.mjs', 'vendor/katex/LICENSE', 'vendor/katex/katex.mjs', 'vendor/katex/katex.min.css']
 
 
 def png_chunk(name, value):
