@@ -1,6 +1,7 @@
 """Ensure each study stage opens all of its leaf topics, without a chapter interstitial."""
 from importlib import import_module
 from pathlib import Path
+from os import environ
 from sys import argv
 import re
 from playwright.sync_api import expect, sync_playwright
@@ -39,6 +40,6 @@ with sync_playwright() as pw:
                 expect(main.get_by_role('heading',name='学习阶段')).to_be_visible()
             page.goto(base+'#/math/huali.math.c11')
             expect(main.locator('.math-stage-directory a.directory-row')).to_have_count(8)
-            expect(page.locator('html')).to_have_attribute('data-release','v1.1.8.20')
+            expect(page.locator('html')).to_have_attribute('data-release',environ.get('REVIEWED_RELEASE','v1.1.8.20'))
             ctx.close()
     browser.close()
