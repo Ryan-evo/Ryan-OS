@@ -49,6 +49,12 @@ export function link(text, path, query, css = '') {
   return el('a', { href: href(path, query), class: css }, text);
 }
 
+export function parentLink(parent, path, query) {
+  return el('a', { class: 'math-up-link', href: href(path, query), title: `返回${parent}`,
+    'aria-label': `返回：${parent}` },
+    el('span', { class: 'math-up-chevron', 'aria-hidden': 'true' }), '返回');
+}
+
 export function button(text, cb, css = 'button') {
   const node = el('button', { type: 'button', class: css }, text);
   node.addEventListener('click', cb);

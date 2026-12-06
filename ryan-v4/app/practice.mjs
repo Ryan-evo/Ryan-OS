@@ -3,8 +3,9 @@ import { distinctMathTasks, mathTier, mathTiers } from './math-tiers.mjs';
 import {editQuestionLink} from './question-edit.mjs';
 import { publicOnline, readResource, recordEvent, recordEvents } from './storage.mjs';
 import { button, crumbs, definition, distinctQuestionTasks, el, formula, heading, href, images, link, message, modules,
-  questionLabel, rowLink, rows, section, subjectPath, textMath, values } from './ui.mjs';
+  parentLink, questionLabel, rowLink, rows, section, subjectPath, textMath, values } from './ui.mjs';
 
+const englishModule = module => ['word_bank', 'careful_reading', 'seven_choose_five'].includes(module);
 const canSee = row => ['candidate', 'pending'].includes(row.state);
 const countedText = (number, unit) => `${number.toLocaleString('zh-CN')} ${unit}`;
 const extractRoute = s => (typeof s === 'string' && s.startsWith('#/') ? s : '');
@@ -62,7 +63,7 @@ function passesScope(row, filter) {
 }
 
 function queryRows(catalog, module, filter, archived) {
-  const english = ['word_bank', 'careful_reading', 'seven_choose_five'].includes(module);
+  const english = englishModule(module);
   const mathScope = module === 'math' && filter?.startsWith('huali.math.');
   const matches = catalog.filter(row => passesScope(row, filter) &&
     (filter || !row.mathClassificationStatus || row.mathClassificationStatus === 'in_scope') &&
@@ -88,6 +89,7 @@ function listEntry(row, from, scope, archived, index) {
 
 export function questionList(catalog, module, filter, query, events) {
   const archive = query?.get('archive') === '1';
+  const english = englishModule(module) && !archive;
   const initial = queryRows(catalog, module, filter, archive);
   if(filter.startsWith('paper:'))initial.sort((a,b)=>a.id.localeCompare(b.id));
   const from = location.hash;
@@ -106,7 +108,8 @@ export function questionList(catalog, module, filter, query, events) {
   const status = el('select', { 'aria-label': '完成状态', name: 'status' },
     el('option', { value: '' }, '全部状态'), el('option', { value: 'done' }, '已提交'),
     el('option', { value: 'todo' }, '未提交'), el('option',{value:'wrong'},'有错题记录'));
-  const fields = [search, source, chapter, topic, type, difficulty, status];
+  const selectors = [source, chapter, topic, type, difficulty];
+  const fields = english ? selectors : [search, ...selectors, status];
   const summary = el('span', { class: 'muted', 'aria-live': 'polite' });
   const results = el('div');
   const paging = el('div', { class: 'actions pager' });
@@ -132,9 +135,8 @@ export function questionList(catalog, module, filter, query, events) {
     const size = 20;
     const pages = Math.max(1, Math.ceil(filtered.length / size));
     page = Math.min(Math.max(page, 0), pages - 1);
-    const { search: term, status: statusValue, ...selectorValues } = Object.fromEntries(fields.map(f => [f.name, f.value]));
     try {
-      sessionStorage.setItem(listName, JSON.stringify({ page, search: term, status: statusValue, ...selectorValues }));
+      sessionStorage.setItem(listName, JSON.stringify({ page, ...Object.fromEntries(fields.map(f => [f.name, f.value])) }));
     } catch {
       // Storage can be unavailable in private browser contexts.
     }
@@ -156,12 +158,13 @@ export function questionList(catalog, module, filter, query, events) {
   }
   fields.forEach(field => field.addEventListener(field === search ? 'input' : 'change', () => { page = 0; refresh(); }));
   refresh();
-  const filters = el('div', { class: 'filters' }, search, ...[source, chapter, topic, type, difficulty, status]
-    .filter(field => field === status || field.options.length > 1));
+  const visibleFields = fields.filter(field => field === search || field === status || field.options.length > 1);
+  const filters = visibleFields.length > 0 && el('div', { class: 'filters' }, visibleFields);
   const list = [filters, el('div', { class: 'list-summary' }, summary), results, paging];
   const unitTitle = query?.get('title') || (filter && !filter.startsWith('huali.') ? filter : '');
-  return el('div', {}, crumbs(['首页', '/'], [archive ? '待审核' : modules[module], archive ? '/archive' : subjectPath[module]],
-    [unitTitle || (archive ? modules[module] : '自练目录')]),
+  const trail = crumbs(['首页', '/'], [archive ? '待审核' : english ? '英语' : modules[module], archive ? '/archive' : subjectPath[module]],
+    [unitTitle || (archive ? modules[module] : '自练目录')]);
+  return el('div', {}, english ? el('div', {class:'math-directory-nav'}, parentLink('英语','/english'), trail) : trail,
     heading(unitTitle || modules[module], archive ? '私有审核索引' : '选择题目或直接开始自练。', start), ...list);
 }
 
@@ -351,6 +354,7 @@ export async function renderPractice(ctx, module, kind, id, query) {
     ctx = {...ctx, events:openRetryEvents(ctx.events, targets)};
   }
   const archived = row.state !== 'candidate';
+  const english = englishModule(module);
   const back = flow.from ? el('a', { href: flow.from, class: 'button' },
     flow.from === '#/mistakes' ? '返回错题回炉' : flow.from.startsWith('#/math/') ? '返回知识点' : '返回目录') :
     link('返回目录', `/questions/${module}`, { archive: archived ? '1' : '' }, 'button');
@@ -361,22 +365,26 @@ export async function renderPractice(ctx, module, kind, id, query) {
   const next=queueLink(flow.next,flow.retry?'下一道错题':row.kind==='passage'?'下一篇':'下一题','button next-question');
   const focused = module === 'math' && flow.position >= 0 && mathBandContext(query);
   const title = focused ? `第 ${flow.position + 1} 题` : name(row);
-  const base = !focused && crumbs(['首页', '/'], [modules[module], subjectPath[module]],
+  const trail = !focused && crumbs(['首页', '/'], [english ? '英语' : modules[module], subjectPath[module]],
+    ...(english ? [[modules[module], `/questions/${module}`]] : []),
     [row.kind === 'passage' ? '文章与小题' : name(row)]);
+  const parent = flow.from === '#/search' ? '搜题' : flow.from === '#/mistakes' ? '错题回炉' : modules[module];
+  const base = english ? el('div',{class:'math-directory-nav'},parentLink(parent,
+    flow.from ? flow.from.slice(1) : `/questions/${module}`, flow.from ? undefined : {archive:archived ? '1' : ''}),trail) : trail;
   const shortSource = focused && focusedMathSources.get(row.source_bank);
   const source = [shortSource || row.source, row.kind === 'question' && questionLabel(row.question_type),
     flow.position >= 0 && `${flow.position + 1} / ${flow.total}`].filter(Boolean).join(' · ');
   if (!canSee(row)) {
     return el('div', {}, base, heading(name(row), source), message(row.reason || '资料暂时隔离。', 'warn'),
-      el('p', { class: 'muted' }, `档案编号 ${row.id}`), el('div', { class: 'actions' }, back));
+      el('p', { class: 'muted' }, `档案编号 ${row.id}`), !english && el('div', { class: 'actions' }, back));
   }
   if (kind === 'passage' && row.kind === 'passage') {
-    return el('div', {}, base, heading(row.title, source, el('div', { class: 'head-actions' }, back)),
+    return el('div', {}, base, heading(row.title, source, !english && el('div', { class: 'head-actions' }, back)),
       await passageView(ctx, row, catalog, query.get('focus')),
-      el('div', { class: 'actions end-actions' }, back.cloneNode(true), previous, next));
+      el('div', { class: 'actions end-actions' }, !english && back.cloneNode(true), previous, next));
   }
   if (row.passageId) {
-    return el('div', {}, base, link('前往文章', practicePath(module, 'passage', row.passageId), { focus: row.id }, 'button'));
+    return el('div', {}, base, link('前往文章', practicePath(module, 'passage', row.passageId), { focus: row.id, from: flow.from, scope: query.get('scope') || '' }, 'button'));
   }
   const prompt = await readResource(ctx.active, 'prompt', id);
   if (!prompt) return el('div', {}, base, message('题目资料缺失。可在设置中检查离线资源。', 'warn'), back);

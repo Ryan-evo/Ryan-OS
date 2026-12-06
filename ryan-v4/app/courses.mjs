@@ -4,7 +4,7 @@ import { legacyExamShelf } from './legacy-exams.mjs';
 import { mathTopicTiers } from './practice.mjs';
 import { mathStageReferences } from './math-stage-references.mjs';
 import { button, crumbs, definition, el, formula, heading, href, kindNames, link, message, modules, rowLink, rows,
-  section, textMath, values } from './ui.mjs';
+  parentLink as mathUp, section, textMath, values } from './ui.mjs';
 
 const encode = encodeURIComponent;
 const formatNumber = value => value.toLocaleString('zh-CN');
@@ -17,12 +17,6 @@ function start(module, scope, title) {
 function mathList(title, items, descriptor, path) {
   return section(title, rows(items.map(x =>
     rowLink(x.title, `${path}/${encode(x.id)}`, descriptor(x), `${formatNumber(x.count)} 题`))));
-}
-
-function mathUp(parent, path, query) {
-  return el('a', { class: 'math-up-link', href: href(path, query), title: `返回${parent}`,
-    'aria-label': `返回：${parent}` },
-    el('span', { class: 'math-up-chevron', 'aria-hidden': 'true' }), '返回');
 }
 
 function mathDirectoryNav(trail) {
@@ -220,7 +214,8 @@ export async function englishCourse(ctx) {
     return rowLink(modules[module], `/questions/${module}`, `${active} 篇文章可自练`,
       `${passages.length} 篇 · ${list.length - passages.length} 题`);
   };
-  return el('div',{class:'subject-hub english-hub'},heading('英语','六级选词填空与仔细阅读'),
+  return el('div',{class:'subject-hub english-hub'},
+    el('nav',{class:'math-directory-nav','aria-label':'返回'},mathUp('首页','/')),heading('英语','六级选词填空与仔细阅读'),
     el('div',{class:'subject-columns'},section('专项练习',rows(await Promise.all(['word_bank','careful_reading'].map(exercise)))),
     section('考试专项',el('dl',{class:'exam-coverage'},[
       ['听力 · 35 分','本版尚未接入听力训练材料。'],
