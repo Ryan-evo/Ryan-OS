@@ -1,10 +1,7 @@
 name: Publish Ryan-OS Pages
-run-name: Publish Ryan-OS Pages (${{ inputs.release || 'v1.5' }})
+run-name: Publish Ryan-OS Pages (${{ inputs.release }})
 
 on:
-  push:
-    branches: [main]
-    paths: ['docs/v1.5-release.md']
   workflow_dispatch:
     inputs:
       release:
@@ -21,14 +18,13 @@ on:
           - classic
 
 env:
-  REVIEWED_RELEASE: ${{ inputs.release || 'v1.5' }}
+  REVIEWED_RELEASE: ${{ inputs.release }}
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == '[CF-Pages-Skip] Publish Ryan-OS v1.5 to GitHub Pages'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,36 +96,3 @@ jobs:
       - name: Publish the reviewed artifact
         id: deploy
         uses: actions/deploy-pages@v4
-
-  verify-v15:
-    if: github.event_name == 'push'
-    needs: deploy
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Verify live release and archived Cloudflare version
-        run: |
-          set -euo pipefail
-          gh_base=https://ryan-evo.github.io/Ryan-OS
-          for attempt in {1..24}; do
-            if curl -fsSL "$gh_base/?verify-v15=$attempt" -o /tmp/live-index &&
-                grep -Fq 'data-release="v1.5"' /tmp/live-index; then break; fi
-            sleep 10
-          done
-          grep -Fq 'data-release="v1.5"' /tmp/live-index
-          curl -fsSL "$gh_base/study-resources/install.json" -o /tmp/bank.json
-          echo 'b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6  /tmp/bank.json' | sha256sum -c
-          curl -fsSL 'https://ryan-os.pages.dev/' -o /tmp/cf-index
-          curl -fsSL 'https://0456b6a2.ryan-os.pages.dev/' -o /tmp/cf-classic
-          cmp /tmp/cf-index /tmp/cf-classic
-      - name: Archive the verified v1.5 snapshot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if gh release view v1.5 >/dev/null 2>&1; then
-            test "$(gh api "repos/$GH_REPO/git/ref/tags/v1.5" --jq .object.sha)" = "$GITHUB_SHA"
-          else
-            gh release create v1.5 --target "$GITHUB_SHA" --title 'Ryan-OS / CLASSIC v1.5' --notes '精简学习首页；保留题库、学习记录、错题和离线备份。仅发布 GitHub Pages，Cloudflare 仍封存 v1.0。'
-          fi
