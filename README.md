@@ -6,10 +6,10 @@
 
 ## 版本
 
-日常版本固定使用 `v1.1.N`，只递增末尾数字。当前 **v1.1.72**；下一次日常更新为 **v1.1.73**。
+新编号统一在原编号前加 `1.`，原来的点保留。当前 **v1.1.7.2**；下一次日常更新为 **v1.1.7.3**。
 
-- [v1.1.72 · 精简设置](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.72)（当前版本）
-- [v1.1.71 · 高数目录返回](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.71)
+- [v1.1.7.2 · 精简设置](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7.2)（当前版本）
+- [v1.1.7.1 · 高数目录返回](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7.1)
 - [v1.1.7 · 专注练习](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.7)
 - [v1.1.6 · 高数分层与首屏提速](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.6)
 - [v1.1.5 · 精简学习首页](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.1.5)
