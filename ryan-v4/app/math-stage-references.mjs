@@ -106,6 +106,83 @@ const reviewed = {
       "tier": "applied",
       "type": "legacy",
       "reason": "隐式方程对 x、y 分别求导，令 w=e^(y+az)，得到 zₓ=1/[a(1+w)]、zᵧ=−w/[a(1+w)]，相减得 1/a。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-A-15-003",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "令 L[y]=y′+py；非齐次项不恒为零，由 L[λy₁+μy₂]=q、L[λy₁−μy₂]=0 得 λ+μ=1、λ−μ=0，选 A。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-023",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "令 u=eʸ>0，得 u′−u/x=1；(u/x)′=1/x，所以 y=ln[x(ln|x|+C)]，定义在 x≠0 且对数真数为正的连通区间。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-s-c-03",
+      "topicId": "huali.math.c08.s01.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "令 u=ln y，对 u=Cx+x² 求导并消去 C，得 xu′−u=x²，对应 A。通解在 y>0、x≠0 的正则区间上理解。"
+    },
+    {
+      "id": "LL:ll880-2027-m1-ch07-s-f-01",
+      "topicId": "huali.math.c08.s03.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "在非零解的正规区间把 x 当成 y 的函数：(x/y)′=(y+1)²/y²，故 x=y²+2y ln|y|−1+Cy；仅取 y≠0、原式分母非零的局部反解。"
+    },
+    {
+      "id": "PE:sh-transfer-4884138efff949f5f2ec3801-q02",
+      "topicId": "huali.math.c08.s02.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "由阻力与速度成正比，v′=−kv，判定半分钟为半衰期。2 分钟等于四个半衰期，速度为 50 米/分钟。"
+    },
+    {
+      "id": "PE:sh-transfer-ea5c9a7f460570d62c5e28f2-q03",
+      "topicId": "huali.math.c06.s04.t02",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "把定积分记为常数 A，则 f(x)=x−A。因 ∫₀^π cos t dt=0，分部积分得 A=∫₀^π t cos t dt=−2，故 f=x+2。"
+    },
+    {
+      "id": "PE:sh-transfer-0df0ea02f2cc62543ec092a3-q03",
+      "topicId": "huali.math.c05.s03.t01",
+      "tier": "core",
+      "type": "bank",
+      "reason": "被积函数 x ln(1+x²) 是连续奇函数，对称区间积分为 0。"
+    },
+    {
+      "id": "PE:sh-transfer-924e5d2aec7dd6b9a37b28ee-q04",
+      "topicId": "huali.math.c05.s03.t01",
+      "tier": "stretch",
+      "type": "bank",
+      "reason": "两项分别对 √f 与 √(xf)、√f 与 √((1−x)f) 用积分柯西不等式。用 ∫f=1 化为 ∫xf+∫(1−x)f=1。"
+    },
+    {
+      "id": "PE:sh-transfer-e8b7832bd28fce00ec187505-q02",
+      "topicId": "huali.math.c08.s02.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "设 u=y²/x，代入得 u′=tan(u)/x，所以 (sin u)′=sin(u)/x，得 sin(y²/x)=Cx。不除 sin u，保留常值分支；只取原方程定义域内的解。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-005",
+      "topicId": "huali.math.c08.s08.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "所有实解有周期要求特征根为非零纯虚共轭。重零根有线性解，实根或非零实部也存在不周期解，故 a=0、b>0，选 D。"
+    },
+    {
+      "id": "ZY:ZY2027-M1-B-15-007",
+      "topicId": "huali.math.c08.s09.t01",
+      "tier": "applied",
+      "type": "bank",
+      "reason": "x 与 xe⁻²ˣ 各要求特征根 0、−2 至少为二重根，最低特征多项式 r²(r+2)²，展开与 D 一致。"
     }
   ]
 };

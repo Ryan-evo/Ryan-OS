@@ -1,3 +1,4 @@
+import { mathTiers } from './math-tiers.mjs';
 import { readResource } from './storage.mjs';
 import { legacyExamShelf } from './legacy-exams.mjs';
 import { mathTopicTiers } from './practice.mjs';
@@ -207,9 +208,11 @@ export async function mathCourse(ctx, id, query) {
     mathTopicTiers(books, topic.id, query, ctx.events),
     references.length > 0 && el('details',{class:'book-shelf'},
       el('summary',{},'分层补充 · 只读 · '+references.length+' 题'),
-      rows(references.map(row=>rowLink(row.label,row.path,
-        ({core:'方法打底',applied:'标准应用',stretch:'综合突破'})[row.tier], '只读',
-        row.type === 'bank' ? {stageReference:topic.id} : undefined)))),
+      mathTiers.flatMap(tier=>{
+        const matches = references.filter(row=>row.tier===tier.id);
+        return matches.length ? [section(tier.label, rows(matches.map(row=>rowLink(row.label,row.path,
+          '', '只读', row.type === 'bank' ? {stageReference:topic.id} : undefined))))] : [];
+      })),
     formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
       `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash }))))), stages);
 }
