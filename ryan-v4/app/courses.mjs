@@ -1,5 +1,6 @@
 import { readResource } from './storage.mjs';
 import { hasLegacyExams } from './legacy-exams.mjs';
+import { questionList } from './practice.mjs';
 import { button, crumbs, definition, el, formula, heading, kindNames, link, message, modules, rowLink, rows,
   section, textMath, values } from './ui.mjs';
 
@@ -123,33 +124,40 @@ export async function mathCourse(ctx, id) {
   const current = topic || chapter || stage;
   const nav = [['首页', '/'], ['高等数学', '/math']];
   if (chapter) nav.push([stage.title, `/math/${encode(stage.id)}`]);
-  if (topic) nav.push([chapter.title, `/math/${encode(chapter.id)}`]);
-  nav.push([current.title]);
   const linked = grouped.get(current.id) || new Map();
   const count = linked.size;
-  const formulaCards = topic ? (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id)) : [];
-  const actions = el('div', { class: 'head-actions' },
-    count > 0 && start('math', current.id, current.title),
-    formulaCards.length > 0 && link('公式卡', '/formulas', { topic: topic.id }, 'button'));
-  const chapterQuestions = chapter && !topic ? [...linked.values()].slice(0, 6) : [];
+  if (!topic) {
+    nav.push([current.title]);
+    const directory = chapter
+      ? mathList('知识点', withCounts(chapter.topics.filter(t => t.parent_id === chapter.id)), () => '', '/math')
+      : mathList('章节', withCounts(stage.chapters), c => `${leafCount(c.topics)} 个叶级考点`, '/math');
+    return el('div', {}, crumbs(...nav),
+      heading(current.title, !chapter && `${formatNumber(count)} 道候选自练题`), directory);
+  }
+
+  const byId = new Map(chapter.topics.map(t => [t.id, t]));
+  const ancestors = [];
+  for (let parent = byId.get(topic.parent_id); parent; parent = byId.get(parent.parent_id)) {
+    ancestors.unshift([parent.title, `/math/${encode(parent.id)}`]);
+  }
+  nav.push([chapter.title, `/math/${encode(chapter.id)}`], ...ancestors, [topic.title]);
+  const children = chapter.topics.filter(t => t.parent_id === topic.id);
+  const formulaCards = (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id));
   const sourceCounts = new Map();
-  if (topic) for (const row of linked.values()) {
+  for (const row of linked.values()) {
     const source = mathBanks[row.source_bank] || row.source_bank || '其他题源';
     sourceCounts.set(source, (sourceCounts.get(source) || 0) + 1);
   }
-  return el('div', {}, crumbs(...nav), heading(current.title, `${formatNumber(count)} 道候选自练题`, actions),
-    topic ? el('div', {},
-      topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
-      [...sourceCounts].map(([source, total]) => definition(source, `${formatNumber(total)} 题`)),
-      count === 0 ? message('该知识点暂无已归类的候选自练题。') :
-        link('查看题目列表', '/questions/math', { scope: topic.id, title: topic.title }, 'button'),
-      formulaCards.length ? section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
-        `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash })))) : '') :
-      chapter ? el('div', {},
-        section('本章练习', rows(chapterQuestions.map(q => rowLink(textMath(q.title, 'span'),
-          '/practice/math/question/' + encode(q.id), q.source, undefined, { scope: chapter.id })), '本章暂无已归类的题目。')),
-        mathList('知识点', withCounts(chapter.topics), () => '', '/math')) :
-        mathList('章节', withCounts(stage.chapters), c => `${leafCount(c.topics)} 个叶级考点`, '/math'));
+  return el('div', {}, crumbs(...nav), heading(topic.title, `${formatNumber(count)} 道候选自练题`,
+    formulaCards.length > 0 && el('div', { class: 'head-actions' },
+      link('公式卡', '/formulas', { topic: topic.id }, 'button'))),
+    topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
+    children.length > 0 && mathList('子知识点', withCounts(children), () => '', '/math'),
+    [...sourceCounts].map(([source, total]) => definition(source, `${formatNumber(total)} 题`)),
+    count > 0 ? questionList(books, 'math', topic.id, null, ctx.events, { embedded: true })
+      : message('该知识点暂无已归类的候选自练题。'),
+    formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
+      `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash })))));
 }
 
 export async function economicsCourse(ctx) {

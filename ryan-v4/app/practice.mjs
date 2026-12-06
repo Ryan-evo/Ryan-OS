@@ -84,8 +84,8 @@ function listEntry(row, from, scope, archived, index) {
     routeFor(row), caption, undefined, { from, scope, archive: archived ? '1' : '', index });
 }
 
-export function questionList(catalog, module, filter, query, events) {
-  const archive = query.get('archive') === '1';
+export function questionList(catalog, module, filter, query, events, { embedded = false } = {}) {
+  const archive = query?.get('archive') === '1';
   const initial = queryRows(catalog, module, filter, archive);
   if(filter.startsWith('paper:'))initial.sort((a,b)=>a.id.localeCompare(b.id));
   const from = location.hash;
@@ -154,13 +154,14 @@ export function questionList(catalog, module, filter, query, events) {
   }
   fields.forEach(field => field.addEventListener(field === search ? 'input' : 'change', () => { page = 0; refresh(); }));
   refresh();
-  const unitTitle = query.get('title') || (filter && !filter.startsWith('huali.') ? filter : '');
+  const filters = el('div', { class: 'filters' }, search, ...[source, chapter, topic, type, difficulty, status]
+    .filter(field => field === status || field.options.length > 1));
+  const list = [filters, el('div', { class: 'list-summary' }, summary), results, paging];
+  if (embedded) return section('本知识点题目', start, ...list);
+  const unitTitle = query?.get('title') || (filter && !filter.startsWith('huali.') ? filter : '');
   return el('div', {}, crumbs(['首页', '/'], [archive ? '待审核' : modules[module], archive ? '/archive' : subjectPath[module]],
     [unitTitle || (archive ? modules[module] : '自练目录')]),
-  heading(unitTitle || modules[module], archive ? '私有审核索引' : '选择题目或直接开始自练。', start),
-  el('div', { class: 'filters' }, search, ...[source, chapter, topic, type, difficulty, status]
-    .filter(field => field === status || field.options.length > 1)),
-  el('div', { class: 'list-summary' }, summary), results, paging);
+    heading(unitTitle || modules[module], archive ? '私有审核索引' : '选择题目或直接开始自练。', start), ...list);
 }
 
 const activeQueues = new Map();
