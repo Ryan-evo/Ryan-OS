@@ -172,19 +172,35 @@ function personalLogin() {
 }
 
 function publicDownloadControls(active, recovery) {
-  const status = el('p',{role:'status',class:'muted'});
-  const size = el('p',{class:'muted'},'正在读取离线下载大小…');
-  const result = el('p',{role:'status',class:'install-result'});
-  const check = button('检查离线就绪', () => inspect(true));
+  const status = el('p',{role:'status',class:'offline-state'},'正在检查离线状态…');
+  const size = el('p',{class:'muted offline-size'});
+  const result = el('p',{role:'status',class:'install-result offline-result'});
+  const check = button('检查离线题库', async () => {
+    checking = true;
+    result.textContent = '';
+    updateButtons();
+    try { await inspect(true); }
+    finally {
+      checking = false;
+      updateButtons();
+    }
+  });
+  const recoveryDialog = el('dialog',{'aria-label':'离线题库恢复'},el('h3',{},'离线题库恢复'), recovery,
+    button('关闭', () => recoveryDialog.close()));
+  const updateBank = button('更新离线题库', startDownload);
+  const recover = button('备用恢复', () => recoveryDialog.showModal(), 'button offline-recover');
   const pause = button('暂停下载', () => {
     pausePublicDownload();
     updateButtons();
   });
   const download = button('下载完整题库供离线使用', startDownload, 'button primary');
-  const redownload = button('修复或更新离线题库', startDownload);
   let availableSize = publicBankSummary?.size;
   let cached = 0;
   let bankNeedsRepair = false;
+  let checking = false;
+  let offlineReady = false;
+  let inspected = false;
+  let updateAvailable = false;
   const partial = () => cached > 0 && (!active?.complete || cached < availableSize);
 
   async function startDownload() {
@@ -209,8 +225,14 @@ function publicDownloadControls(active, recovery) {
     const state = publicDownloadState();
     const complete = active?.complete && !bankNeedsRepair;
     download.hidden = Boolean(complete);
-    redownload.hidden = !complete;
-    download.disabled = redownload.disabled = state !== 'idle';
+    download.disabled = state !== 'idle' || checking;
+    check.hidden = !complete || !inspected || state !== 'idle';
+    check.disabled = checking;
+    updateBank.hidden = !offlineReady || !updateAvailable;
+    updateBank.disabled = state !== 'idle' || checking;
+    check.textContent = checking ? '检查中…' : '检查离线题库';
+    recover.hidden = !inspected || offlineReady || state !== 'idle';
+    status.dataset.ready = String(offlineReady);
     download.textContent = bankNeedsRepair ? '重新下载离线题库' :
       partial() ? '继续下载完整题库' : '下载完整题库供离线使用';
     size.hidden = Boolean(complete);
@@ -223,7 +245,7 @@ function publicDownloadControls(active, recovery) {
   async function inspect(repair = false) {
     const ticket = ++inspection;
     if (active?.complete) {
-      status.textContent = '正在检查离线状态…';
+      if (!offlineReady) status.textContent = '正在检查离线状态…';
       try {
         const verified = await offlineStatus();
         if (ticket !== inspection) return;
@@ -231,18 +253,33 @@ function publicDownloadControls(active, recovery) {
           bankNeedsRepair = false;
           const shell = await checkOfflineShell(repair);
           if (ticket !== inspection) return;
-          status.textContent = shell.ready ? '完整离线就绪' : '题库已下载。' + shell.message;
+          inspected = true;
+          offlineReady = Boolean(shell.ready);
+          status.textContent = offlineReady ? '完整离线就绪' : '题库已下载。' + shell.message;
           updateButtons();
-          if (shell.ready && repair) result.textContent = '已核对当前离线题库和网页。';
+          if (offlineReady && repair) {
+            updateAvailable = navigator.onLine && await publicDescriptor(true)
+              .then(descriptor => descriptor.hash !== active.hash, () => false);
+            if (ticket !== inspection) return;
+            result.textContent = updateAvailable ? '发现新版题库。更新完成前，仍可使用当前离线题库。' : '离线题库和网页已通过检查。';
+            updateButtons();
+          }
           return;
         }
+        inspected = true;
+        offlineReady = false;
         bankNeedsRepair = true;
         status.textContent = '离线题库校验未通过。可继续在线学习，联网后修复离线题库。';
         size.textContent = availableSize ? '完整题库约 ' + mib(availableSize) : '';
         updateButtons();
         return;
       } catch (error) {
-        if (ticket === inspection) status.textContent = '暂时无法检查离线状态。' + error.message;
+        if (ticket === inspection) {
+          inspected = true;
+          offlineReady = false;
+          status.textContent = '暂时无法检查离线状态。' + error.message;
+          updateButtons();
+        }
         return;
       }
     }
@@ -262,6 +299,7 @@ function publicDownloadControls(active, recovery) {
     cached = cachedBytes;
     size.textContent = availableSize ? '完整题库约 ' + mib(availableSize) +
       (partial() ? ' · 本机已缓存 ' + mib(cached) : '') : '暂时无法获取预计下载大小';
+    inspected = true;
     status.textContent = (online ? '可直接在线做题' : '暂时无法连接在线题库') +
       (partial() ? ' · 离线下载未完成' : ' · 本机未下载完整题库');
     updateButtons();
@@ -269,9 +307,8 @@ function publicDownloadControls(active, recovery) {
 
   updateButtons();
   inspect();
-  return el('div',{},status,size,el('div',{class:'actions'},download,pause),result,
-    el('details',{'data-offline-tools':''},el('summary',{},'检查与修复'),
-      el('div',{class:'actions'},check,redownload), recovery));
+  return el('div',{class:'offline-bank'},status,size,
+    el('div',{class:'offline-actions'},download,pause,check,updateBank,recover),result,recoveryDialog);
 }
 
 async function settings() {
@@ -419,11 +456,11 @@ async function settings() {
     section('学习备份', el('div', { class: 'settings-card' },
       el('p', {}, '备份学习记录、错题、草稿与外观，不包含题库。可把文件存到 iCloud Drive，在另一台设备恢复。'),
       el('div', { class: 'actions' }, exportButton, backupInput.label, undo), backupStatus)),
-    publicOnline && section('离线题库', el('div',{class:'settings-card'},
+    publicOnline && section('离线题库', el('div',{class:'settings-card offline-card'},
       publicDownloadControls(installed, el('div',{},
         el('p',{class:'muted'},'这台设备的离线题库与学习备份是分开的。'),
         storageInfo, persist, persistResult,
-        el('details',{},el('summary',{},'从备用题库文件恢复'),browserInstall.label,installResult))))),
+        browserInstall.label,installResult)))),
     publicWorkspace && !publicOnline && section('学习资源', el('div',{class:'settings-card'},
       el('p',{},installed?.complete?'已保存 '+installed.counts.questions.toLocaleString('zh-CN')+' 道题 · '+installed.counts.passages+' 篇文章。':
         personalSync?'登录一次后，本设备自动下载完整个人资料。':
@@ -549,7 +586,10 @@ async function page(ctx, path, query) {
   if (route === 'questions' && Object.hasOwn(modules, a)) {
     return (await practice()).questionList(await ctx.catalog(a), a, query.get('scope') || '', query, ctx.events);
   }
-  if (route === 'practice' && Object.hasOwn(modules, a)) return (await practice()).renderPractice(ctx, a, b, c, query);
+  if (route === 'practice' && Object.hasOwn(modules, a)) {
+    const content = await (await practice()).renderPractice(ctx, a, b, c, query);
+    return a === 'math' && content.dataset.mathTopic ? (await courses()).mathPracticeFrame(ctx, content) : content;
+  }
   if (route === 'formula') return (await courses()).mathHub(ctx, 'formulas', await (await practice()).renderFormula(ctx, a, b, query.get('from'), query.get('deck')));
   if (route === 'formulas') return (await courses()).mathHub(ctx, 'formulas', (await practice()).formulaList(await ctx.catalog('formula'), query.get('topic'),ctx.events,query.get('done')));
   return el('div', {}, heading('没有找到这个页面'), link('返回首页', '/', {}, 'button primary'));

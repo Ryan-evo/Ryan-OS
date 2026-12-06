@@ -218,6 +218,23 @@ summary { min-height: 44px; padding: 9px 0; color: var(--accent); font-weight: 6
 .pool-option:disabled { opacity: .55; cursor: default; }
 .settings-card .actions { margin: 14px 0 8px; }
 .settings-card { font-size: .93rem; max-width: 820px; }
+.offline-card { padding: clamp(14px, 2.5vw, 20px); }
+.offline-bank { display: grid; justify-items: start; gap: 8px; }
+.offline-bank > p { margin: 0; }
+.offline-state { color: var(--soft); overflow-wrap: anywhere; }
+.offline-state[data-ready="true"] {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 10px; border-radius: 999px; background: var(--accent-light);
+  color: var(--accent); font-weight: 650;
+}
+.offline-state[data-ready="true"]::before {
+  content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor;
+}
+.offline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.offline-actions:not(:has(> :not([hidden]))) { display: none; }
+.offline-recover { background: transparent; color: var(--soft); }
+.offline-result { font-size: .86rem; color: var(--soft); overflow-wrap: anywhere; }
+
 .theme-field, .check-label { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 dialog { width: min(430px, 92vw); padding: 22px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 13px; }
 dialog::backdrop { background: #10231e99; }
@@ -501,3 +518,15 @@ h2,.row-title { font-weight:630; }
 }
 .pet-compact .pet-progress strong { color:var(--soft); font-weight:650; }
 @media(max-width:760px){.desk-home .pet-compact { margin-top:0; padding:0 8px; }}
+
+/* Keep the Math workspace recognizable without repeating the top rule at each level. */
+.math-hub [data-math-panel] .page-head { border-top: 0; padding-top: 0; }
+.math-hub .math-directory-nav .breadcrumbs { row-gap: 0; }
+.math-hub .question-origin { margin-top: 12px; color: var(--soft); font-size: .85rem; }
+.math-hub .question-origin p { margin: 4px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .math-hub > header > .head-actions {
+    width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+  }
+  .math-hub > header > .head-actions .button { padding-inline: 3px; font-size: .79rem; }
+}

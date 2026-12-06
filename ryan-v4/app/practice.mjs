@@ -190,10 +190,36 @@ const focusedMathSources = new Map([
   ['PE','上海插班生真题'], ['HUALI','华理真题'],
 ]);
 
+// Shuffle each topic/tier reproducibly so a reload or a shared link keeps the same numbers.
+function orderedMathBand(questions, scope, band) {
+  const rank = id => {
+    let hash = 2166136261;
+    for (const char of `ryan-band-v1:${scope}:${band}:${id}`) {
+      hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+    }
+    hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+    hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+    return (hash ^ (hash >>> 16)) >>> 0;
+  };
+  return questions.map(q=>[rank(q.id),q]).sort((a,b)=>a[0]-b[0] ||
+    (a[1].id < b[1].id ? -1 : a[1].id > b[1].id ? 1 : 0)).map(([,q])=>q);
+}
+
+function mathBandContext(query) {
+  const from = extractRoute(query.get('from'));
+  const [path, search] = from.split('?');
+  if (!path.startsWith('#/math/') || path.slice(7).includes('/')) return null;
+  const band = new URLSearchParams(search).get('band');
+  if (band !== 'unreviewed' && !mathTiers.some(x=>x.id===band)) return null;
+  const scope = query.get('scope');
+  if (!scope || path !== '#/math/' + encodeURIComponent(scope)) return null;
+  return {scope,band};
+}
+
 function focusedMathEntry(q, from, scope, position, status) {
   // Titles added in the source catalogue may name the solving method.
   // Display only identification metadata before the student attempts the problem.
-  const number = q.number ?? (position + 1);
+  const number = position + 1;
   const info = [questionLabel(q.question_type), focusedMathSources.get(q.source_bank) || q.source].filter(Boolean).join(' · ');
   return rowLink(`第 ${number} 题`, routeFor(q), info, status(q.id), {from, scope, index:position});
 }
@@ -211,9 +237,8 @@ export function mathTopicTiers(catalog, scope, query, events = []) {
     mathTiers.find(({id}) => groups.get(id).length)?.id || mathTiers[0].id;
   const path = '/math/' + encodeURIComponent(scope);
   const from = href(path, {band:selected});
-  const active = groups.get(selected);
+  const active = orderedMathBand(groups.get(selected), scope, selected);
   const status = mathTopicActivity(events);
-  queueOrder(from, active.map(q => q.id));
   const controls = mathTiers.map(({id,label}) => el('a', {
     href:href(path,{band:id}), class:id===selected?'button primary':'button',
     ...(id===selected && {'aria-current':'true'}),
@@ -223,7 +248,7 @@ export function mathTopicTiers(catalog, scope, query, events = []) {
     el('div', {'data-math-band':selected}, rows(active.map((q,i) => focusedMathEntry(q,from,scope,i,status)),
       '这一层暂没有题，可切换其他层级。')),
     unreviewed.length > 0 && el('details', {open:requested==='unreviewed'}, el('summary', {}, '待核难度 · '+unreviewed.length),
-      rows(unreviewed.map((q,i)=>focusedMathEntry(q,href(path,{band:'unreviewed'}),scope,i,status)))));
+      rows(orderedMathBand(unreviewed, scope, 'unreviewed').map((q,i)=>focusedMathEntry(q,href(path,{band:'unreviewed'}),scope,i,status)))));
 }
 
 const activeQueues = new Map();
@@ -267,11 +292,11 @@ function adjacent(catalog, module, query, key, events) {
       .filter(id => missedIds.has(id)).map(id => byId.get(id))
       .filter(row => row && row.kind === 'question' && !row.passageId && row.submit && canSee(row));
   } else {
-    const band = module === 'math' && from.startsWith('#/math/') ?
-      new URLSearchParams(from.split('?')[1]).get('band') : null;
-    if (band && (band === 'unreviewed' || mathTiers.some(({id})=>id===band))) {
-      list = mathTopicRows(catalog, query.get('scope')).filter(q =>
-        (mathTier(q).tier || 'unreviewed') === band);
+    const focused = module === 'math' && mathBandContext(query);
+    if (focused) {
+      const {scope, band} = focused;
+      list = orderedMathBand(mathTopicRows(catalog, scope).filter(q =>
+        (mathTier(q).tier || 'unreviewed') === band), scope, band);
     } else {
       list = Array.isArray(order) ? order.map(id => byId.get(id)).filter(Boolean) :
         queryRows(catalog, module, query.get('scope'), query.get('archive') === '1');
@@ -310,9 +335,12 @@ export async function renderPractice(ctx, module, kind, id, query) {
       retry:flow.retry?'1':undefined},style);
   const previous=queueLink(flow.previous,flow.retry?'上一道错题':row.kind==='passage'?'上一篇':'上一题','button');
   const next=queueLink(flow.next,flow.retry?'下一道错题':row.kind==='passage'?'下一篇':'下一题','button next-question');
-  const base = crumbs(['首页', '/'], [modules[module], subjectPath[module]],
+  const focused = module === 'math' && flow.position >= 0 && mathBandContext(query);
+  const title = focused ? `第 ${flow.position + 1} 题` : name(row);
+  const base = !focused && crumbs(['首页', '/'], [modules[module], subjectPath[module]],
     [row.kind === 'passage' ? '文章与小题' : name(row)]);
-  const source = [row.source, row.kind === 'question' && questionLabel(row.question_type),
+  const shortSource = focused && focusedMathSources.get(row.source_bank);
+  const source = [shortSource || row.source, row.kind === 'question' && questionLabel(row.question_type),
     flow.position >= 0 && `${flow.position + 1} / ${flow.total}`].filter(Boolean).join(' · ');
   if (!canSee(row)) {
     return el('div', {}, base, heading(name(row), source), message(row.reason || '资料暂时隔离。', 'warn'),
@@ -330,9 +358,13 @@ export async function renderPractice(ctx, module, kind, id, query) {
   if (!prompt) return el('div', {}, base, message('题目资料缺失。可在设置中检查离线资源。', 'warn'), back);
   const origin=paperSource(row,prompt);
   const paper=origin && link('定位真题原图','/past-papers/'+encodeURIComponent(row.paper_group_id),{focus:row.id},'button');
-  return el('div', { class: 'question-page' }, base, heading(name(row), source,el('div',{class:'actions'},paper,editQuestionLink(row))),
+  return el('div', { class: 'question-page',
+    ...(focused && {'data-math-topic':focused.scope,'data-math-tier':focused.band,'data-math-question-title':title}) },
+    base, heading(title, source, el('div',{class:'actions'},paper,editQuestionLink(row)), focused ? 'h2' : 'h1'),
     archived && message(row.reason, 'warn'),
-    questionCard(ctx, row, prompt, { previous, next, back }));
+    questionCard(ctx, row, prompt, { previous, next, back }),
+    shortSource && row.source && row.source !== shortSource &&
+      el('details', {class:'question-origin'}, el('summary', {}, '题目来源'), el('p', {class:'muted'}, row.source)));
 }
 
 function score(item, selection) {

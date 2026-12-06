@@ -299,7 +299,11 @@ def offline_checks(browser, old, new):
         event_id = seed(page)
         state['fail_update'] = True
         offline_tools = page.locator('details[data-offline-tools]')
-        if offline_tools.count():
+        check_inline = page.get_by_role('button', name='检查离线题库', exact=True)
+        if check_inline.count():
+            check_inline.click()
+            page.get_by_role('button', name='更新离线题库', exact=True).click()
+        elif offline_tools.count():
             offline_tools.locator(':scope > summary').click()
             offline_tools.get_by_role('button', name='修复或更新离线题库').click()
         else:

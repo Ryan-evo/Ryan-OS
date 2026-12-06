@@ -22,9 +22,9 @@ def study_links(main):
     return main.locator('[data-math-band] a[href^="#/practice/math/question/"]')
 
 
-def verify(page, base):
+def verify(page, base, release='v1.7'):
     page.goto(base)
-    expect(page.locator('html')).to_have_attribute('data-release','v1.7')
+    expect(page.locator('html')).to_have_attribute('data-release',release)
     main = page.locator('main')
     for key, title in TOPICS.items():
         for band, label in BANDS.items():
@@ -43,7 +43,13 @@ def verify(page, base):
             assert all(not any(term in text for term in ('参考答案','独立推导','解析册','泰勒展开','三角代换'))
                        for text in entries.all_inner_texts())
             expect(main.get_by_role('searchbox')).to_have_count(0)
-            expect(main.get_by_text('开始自练',exact=True)).to_have_count(0)
+            if release == 'v1.7':
+                expect(main.get_by_text('开始自练',exact=True)).to_have_count(0)
+            else:
+                panel = main.locator('[data-math-panel]')
+                expect(panel.get_by_text('开始自练',exact=True)).to_have_count(0)
+                assert [t.split('\n',1)[0] for t in entries.locator('.row-title').all_inner_texts()] == [
+                    f'第 {i} 题' for i in range(1,size+1)]
             page.goto(base+'#/training')
             expect(main).to_have_attribute('data-route','#/training')
             main.get_by_role('combobox',name='知识点').select_option(label=title)
@@ -90,4 +96,4 @@ def verify(page, base):
 if __name__ == '__main__':
     with regression.serve(Path(argv[1]),'/Ryan-OS/') as (base,_,_,_), sync_playwright() as p:
         with p.chromium.launch() as browser:
-            verify(browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True),base)
+            verify(browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True),base,argv[2] if len(argv)>2 else 'v1.7')

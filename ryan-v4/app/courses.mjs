@@ -18,12 +18,39 @@ function mathList(title, items, descriptor, path) {
 }
 
 function mathDirectoryNav(trail) {
-  const [parent, path] = trail.at(-2);
+  const [parent, path, query] = trail.at(-2);
   return el('div', { class: 'math-directory-nav' },
-    el('a', { class: 'math-up-link', href: href(path), title: `返回${parent}`,
+    el('a', { class: 'math-up-link', href: href(path, query), title: `返回${parent}`,
       'aria-label': `返回上一层：${parent}` },
       el('span', { class: 'math-up-chevron', 'aria-hidden': 'true' }), '返回上一层'),
     crumbs(...trail));
+}
+
+function mathTrail(stage, chapter, topic, band) {
+  const trail = [['首页', '/'], ['高等数学', '/math']];
+  if (!chapter) return [...trail, [stage.title]];
+  trail.push([stage.title, `/math/${encode(stage.id)}`]);
+  if (!topic) return [...trail, [chapter.title]];
+  trail.push([chapter.title, `/math/${encode(chapter.id)}`]);
+  const byId = new Map(chapter.topics.map(t => [t.id, t]));
+  const ancestors = [];
+  for (let parent = byId.get(topic.parent_id); parent; parent = byId.get(parent.parent_id)) {
+    ancestors.unshift([parent.title, `/math/${encode(parent.id)}`]);
+  }
+  return [...trail, ...ancestors, band ?
+    [topic.title, `/math/${encode(topic.id)}`, {band}] : [topic.title]];
+}
+
+export async function mathPracticeFrame(ctx, content) {
+  const {mathTopic, mathTier, mathQuestionTitle} = content.dataset;
+  if (!mathTopic) return content;
+  const stages = await readResource(ctx.active, 'directory', 'math');
+  const stage = stages.find(s => s.chapters.some(c => c.topics.some(t => t.id === mathTopic)));
+  const chapter = stage?.chapters.find(c => c.topics.some(t => t.id === mathTopic));
+  const topic = chapter?.topics.find(t => t.id === mathTopic);
+  if (!topic) return content;
+  const trail = [...mathTrail(stage, chapter, topic, mathTier), [mathQuestionTitle]];
+  return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(trail), content), stages);
 }
 
 function leafCount(topics) {
@@ -160,35 +187,27 @@ export async function mathCourse(ctx, id, query) {
     return mathHub(ctx, 'practice', panel, stages);
   }
   const current = topic || chapter || stage;
-  const nav = [['首页', '/'], ['高等数学', '/math']];
-  if (chapter) nav.push([stage.title, `/math/${encode(stage.id)}`]);
+  const nav = mathTrail(stage, chapter, topic);
   const linked = grouped.get(current.id) || new Map();
   const count = linked.size;
   if (!topic) {
-    nav.push([current.title]);
     const directory = chapter
       ? mathList('知识点', withCounts(chapter.topics.filter(t => t.parent_id === chapter.id)), () => '', '/math')
       : mathList('章节', withCounts(stage.chapters), c => `${leafCount(c.topics)} 个叶级考点`, '/math');
-    return el('div', {}, mathDirectoryNav(nav),
-      heading(current.title, !chapter && `${formatNumber(count)} 道候选自练题`), directory);
+    return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(nav),
+      heading(current.title, !chapter && `${formatNumber(count)} 道候选自练题`, null, 'h2'), directory), stages);
   }
 
-  const byId = new Map(chapter.topics.map(t => [t.id, t]));
-  const ancestors = [];
-  for (let parent = byId.get(topic.parent_id); parent; parent = byId.get(parent.parent_id)) {
-    ancestors.unshift([parent.title, `/math/${encode(parent.id)}`]);
-  }
-  nav.push([chapter.title, `/math/${encode(chapter.id)}`], ...ancestors, [topic.title]);
   const children = chapter.topics.filter(t => t.parent_id === topic.id);
   const formulaCards = (await ctx.catalog('formula')).filter(f => f.topics.includes(topic.id));
-  return el('div', {}, mathDirectoryNav(nav), heading(topic.title, `${formatNumber(count)} 道题`,
+  return mathHub(ctx, 'practice', el('div', {}, mathDirectoryNav(nav), heading(topic.title, `${formatNumber(count)} 道题`,
     formulaCards.length > 0 && el('div', { class: 'head-actions' },
-      link('公式卡', '/formulas', { topic: topic.id }, 'button'))),
+      link('公式卡', '/formulas', { topic: topic.id }, 'button')), 'h2'),
     topic.source_text && topic.source_text !== topic.title && definition('考纲条目', topic.source_text),
     children.length > 0 && mathList('子知识点', withCounts(children), () => '', '/math'),
     mathTopicTiers(books, topic.id, query, ctx.events),
     formulaCards.length > 0 && section('相关公式卡', rows(formulaCards.map(x => rowLink(x.title,
-      `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash })))));
+      `/formula/${encode(x.id)}`, undefined, undefined, { from: location.hash }))))), stages);
 }
 
 export async function economicsCourse(ctx) {
