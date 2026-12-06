@@ -3,60 +3,92 @@ import {paperSource,queueOrder} from './practice.mjs';
 import {el,heading,images,link,message,rowLink,rows,section,textMath} from './ui.mjs';
 
 export async function roundPage(ctx){
-  const [directory,catalog]=await Promise.all([
-    readResource(ctx.active,'directory','math'),ctx.catalog('math')
-  ]);
-  const chapterCounts=new Map();
-  for(const q of catalog){
-    if(q.source_bank==='PE' && q.state==='candidate' && q.submit) {
-      chapterCounts.set(q.chapterId,(chapterCounts.get(q.chapterId)||0)+1);
-    }
-  }
+  const directory=await readResource(ctx.active,'directory','math');
   const checked=new Map();
-  const submitted=new Set(ctx.events.filter(e=>e.type==='submit'||e.type==='submit-assisted').map(e=>e.target));
-  const attempted=new Map();
-  for(const q of catalog){
-    if(submitted.has(q.id))attempted.set(q.chapterId,(attempted.get(q.chapterId)||0)+1);
+  const groups=directory.flatMap(stage=>stage.chapters);
+  const parents=new Set(groups.flatMap(chapter=>chapter.topics.map(topic=>topic.parent_id)));
+  const leavesByChapter=new Map(groups.map(chapter=>[chapter.id,chapter.topics.filter(topic=>!parents.has(topic.id))]));
+  const topicIds=[...new Set([...leavesByChapter.values()].flat().map(topic=>topic.id))];
+  for(const event of [...ctx.events].sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id))){
+    if(event.type!=='settings' || event.route!=='#/round' || !['checked','unchecked'].includes(event.value))continue;
+    const value=event.value==='checked';
+    if(leavesByChapter.has(event.target)){
+      for(const topic of leavesByChapter.get(event.target))checked.set(topic.id,value);
+    }else checked.set(event.target,value);
   }
-  for(const e of [...ctx.events].sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id))){
-    if(e.type==='settings' && e.route==='#/round' && ['checked','unchecked'].includes(e.value)){
-      checked.set(e.target,e.value==='checked');
+  const checkedCount=ids=>ids.filter(id=>checked.get(id)).length;
+  const total=topicIds.length;
+  const progress=el('progress',{max:total||1,value:0,'aria-label':'知识点勾选进度'});
+  const summary=el('span',{class:'muted round-count'});
+  const percent=el('strong',{class:'round-percent'});
+  const stageCounts=[];
+  const chapterControls=[];
+  function refresh(){
+    const done=checkedCount(topicIds);
+    progress.value=done;
+    summary.textContent=`已勾选 ${done} / ${total} 个知识点`;
+    percent.textContent=(total ? Math.floor(done*1000/total)/10 : 0)+'%';
+    for(const [badge,ids] of stageCounts)badge.textContent=`${checkedCount(ids)} / ${ids.length}`;
+    for(const [master,topics] of chapterControls){
+      let marked=0;
+      for(const [id,box] of topics){
+        box.checked=checked.get(id)===true;
+        if(box.checked)marked++;
+      }
+      master.checked=marked===topics.length;
+      master.indeterminate=marked>0 && marked<topics.length;
     }
   }
-  const chapters=directory.flatMap(stage=>stage.chapters);
-  const progress=el('progress',{max:chapters.length,'aria-label':'二轮通过进度'});
-  const summary=el('p',{'aria-live':'polite'});
-  function renderProgress(){
-    const passed=chapters.filter(chapter=>checked.get(chapter.id)).length;
-    progress.value=passed;
-    summary.textContent='已勾选 '+passed+' / '+chapters.length+' 章';
-  }
-  renderProgress();
-  return el('div',{},heading('高数二轮清单','每学完一章即可勾选。',null,'h2'),
-    el('div',{class:'study-card'},summary,progress),
-    directory.map(stage=>section(stage.title,rows(stage.chapters.map(chapter=>{
-      const status=el('small',{role:'status'});
-      const check=el('input',{type:'checkbox',checked:checked.get(chapter.id),'aria-label':'完成二轮 '+chapter.title});
-      check.onchange=async()=>{
-        const value=check.checked;
-        check.disabled=true;
-        try{
-          await recordEvent('settings',chapter.id,value?'checked':'unchecked','#/round');
-          checked.set(chapter.id,value);
-          renderProgress();
-          status.textContent='';
-        }catch(error){
-          check.checked=!value;
-          status.textContent='未保存。'+error.message;
-        }finally{check.disabled=false;}
-      };
-      const count=chapterCounts.get(chapter.id)||0;
-      return el('article',{class:'study-card round-chapter'},el('label',{},check,' ',chapter.title),status,
-        el('p',{class:'muted'},'已作答 '+(attempted.get(chapter.id)||0)+' 道'),
-        el('div',{class:'actions'},link('章节与知识点','/math/'+encodeURIComponent(chapter.id),{},'button'),
-          count ? link('本章真题 · '+count+' 道','/questions/math',{scope:'past:'+chapter.id,title:chapter.title+' · 上海插班生真题'},'button') :
-            el('span',{class:'muted'},'暂无已归类的本章真题')));
-    })))));
+  const panels=directory.map(stage=>{
+    const ids=stage.chapters.flatMap(chapter=>leavesByChapter.get(chapter.id).map(topic=>topic.id));
+    const badge=el('span',{class:'round-stage-count','aria-label':'本阶段已勾选数'});
+    stageCounts.push([badge,ids]);
+    return el('details',{class:'round-stage'},
+      el('summary',{},el('span',{class:'round-stage-title'},stage.title),badge,
+        el('span',{class:'round-chevron','aria-hidden':'true'})),
+      el('div',{class:'round-stage-body'},stage.chapters.map(chapter=>{
+        const leaves=leavesByChapter.get(chapter.id);
+        if(!leaves.length)return null;
+        const master=el('input',{type:'checkbox','aria-label':'勾选整章：'+chapter.title});
+        const status=el('small',{role:'status',class:'round-save-status'});
+        const topicControls=leaves.map(topic=>[
+          topic.id,el('input',{type:'checkbox','aria-label':'完成知识点：'+topic.title})
+        ]);
+        chapterControls.push([master,topicControls]);
+        const controls=[master,...topicControls.map(([,box])=>box)];
+        function wire(box,target,affected){
+          box.onchange=async()=>{
+            const value=box.checked;
+            for(const control of controls)control.disabled=true;
+            status.textContent='';
+            try{
+              await recordEvent('settings',target,value?'checked':'unchecked','#/round');
+              for(const id of affected)checked.set(id,value);
+            }catch(error){
+              status.textContent='未保存。'+error.message;
+            }finally{
+              refresh();
+              for(const control of controls)control.disabled=false;
+            }
+          };
+        }
+        wire(master,chapter.id,leaves.map(topic=>topic.id));
+        const items=leaves.map((topic,i)=>{
+          const box=topicControls[i][1];
+          wire(box,topic.id,[topic.id]);
+          return el('li',{},el('label',{class:'round-topic'},box,el('span',{},topic.title)));
+        });
+        return el('fieldset',{class:'round-chapter','data-round-chapter':chapter.id},el('legend',{},chapter.title),
+          el('label',{class:'round-chapter-toggle'},master,el('span',{},'勾选整章')),
+          status,el('ul',{class:'round-topic-list'},items));
+      })));
+  });
+  refresh();
+  return el('section',{class:'round-checklist'},
+    el('header',{class:'round-head'},
+      el('div',{},el('h2',{},'数学二轮清单'),el('p',{class:'muted'},'每学完一章即可勾选，也可以逐个勾选知识点。')),
+      el('div',{class:'round-progress','aria-live':'polite'},summary,el('div',{class:'round-meter'},progress,percent))),
+    el('div',{class:'round-stages'},panels));
 }
 
 export async function pastPapersPage(ctx,id,focus){
