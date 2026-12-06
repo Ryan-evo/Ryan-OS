@@ -330,14 +330,15 @@ export async function renderPractice(ctx, module, kind, id, query) {
     const prompt = await readResource(ctx.active, 'prompt', id);
     if (!prompt) return el('div', {}, back, message('题目资料暂不可用。', 'warn'));
     const result = el('div', {class:'answer-slot', 'aria-live':'polite'});
+    const supplementalOptions = (prompt.options || []).map(o=>({...o,label:o.label || o.id}));
     return el('div', {class:'question-page'}, back, heading(match.label),
       el('article', {class:'study-card'}, message('分层补充 · 只读，不记录作答或正确率。'),
-        textMath(prompt.stem), images(ctx.active,prompt.images,true),
-        prompt.options?.map(o=>el('p',{},o.label+' · ',textMath(o.text,'span'))),
+        textMath(prompt.stem), images(ctx.active,prompt.images,!prompt.figureRequired),
+        supplementalOptions.map(o=>el('p',{},o.label+' · ',textMath(o.text,'span'))),
         button('查看复核解析',async()=> {
           try {
             const item = await readResource(ctx.active,'answer',id);
-            result.replaceChildren(el('p',{},match.reason),reference(ctx,item,prompt.options));
+            result.replaceChildren(el('p',{},match.reason),reference(ctx,item,supplementalOptions));
           } catch(error) {
             result.replaceChildren(message('原题解析暂不可用，请重试。','warn'));
           }
