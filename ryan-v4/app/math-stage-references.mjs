@@ -1783,6 +1783,293 @@ const reviewed = {
       "type": "legacy",
       "reason": "正侧 t=x/3、负侧 t=x，f′ 两侧均趋零，但 f′(x)/x 分别趋 2/9 和 −2，二阶导不存在。",
       "tier": "applied"
+    },
+    {
+      "id": "exam-2023-1-11",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "type": "legacy",
+      "reason": "展开 f 的一次系数 a+1 须为0，二次系数 b−1/2 须等于 g 的 3/2，故 a=−1、b=2，积 −2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-1-12",
+      "topicId": "huali.math.c10.s08.t01",
+      "type": "legacy",
+      "reason": "在原点处 z=0、偏导为 1 和2，切平面 z=x+2y。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2023-1-14",
+      "topicId": "huali.math.c05.s03.t01",
+      "type": "legacy",
+      "reason": "比较区间 [1,3] 与 [0,2] 的积分，差为 ∫₀¹[f(x+2)−f(x)]dx=1/2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-1-17",
+      "topicId": "huali.math.c08.s03.t01",
+      "type": "legacy",
+      "reason": "截距关系 y−xy′=x，初值给 y=x(2−ln x)。积分的导数随 x 过 e² 由正转负，峰值 e⁴/4−5/4。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-1-18",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "对 y 配方为 [y−(x²+x³)/2]²−(x²−x³)²/4；后一项在 x=2/3 有局部极小。x=0 与1 的驻点附近正负值均有。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-2-2",
+      "topicId": "huali.math.c05.s05.t01.n01",
+      "type": "legacy",
+      "reason": "两段分别取 log(x+√(1+x²)) 和 (x+1)sin x+cos x；为在0拼接，左段加1，且两侧导数均为1。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-2-3",
+      "topicId": "huali.math.c02.s04.t01.n04",
+      "type": "legacy",
+      "reason": "两列正且趋零，令 rₙ=yₙ/xₙ，则 rₙ₊₁/rₙ=yₙ·xₙ/sin xₙ→0，故 rₙ→0。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-2-7",
+      "topicId": "huali.math.c04.s05.t01",
+      "type": "legacy",
+      "reason": "f′ 的二次因子无变号需要 a≥1；f″ 的最小二次因子为 a−2，有变号要求 a<2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-2-12",
+      "topicId": "huali.math.c07.s03.t01",
+      "type": "legacy",
+      "reason": "y′=√(3−x²)，弧长在 [−√3,√3] 积 √(4−x²)，三角换元得 4π/3+√3。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-2-13",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "在 (1,1) 有 z=0。一次隐导 zₓ=1；二次导式为 2zₓₓ+zₓ²+2zₓ=0，故 −3/2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-2-14",
+      "topicId": "huali.math.c02.s09.t01",
+      "type": "legacy",
+      "reason": "x=1 定 y=1，隐导的切线斜率 9/11，负倒数即法线斜率。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2023-2-17",
+      "topicId": "huali.math.c08.s03.t01",
+      "type": "legacy",
+      "reason": "解 y=x(2−ln x)，切线两截距为 x 与 x/(ln x−1)。三角面积 x²/[2(ln x−1)] 在 ln x=3/2 最小。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-2-18",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "配方为 (x+e^(cos y))²/2−e^(2cos y)/2，偶数倍 π 处取最小；奇数倍 π 的驻点为鞍点。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-2-19",
+      "topicId": "huali.math.c07.s04.t01",
+      "type": "legacy",
+      "reason": "面积令 u=1/x 得 ln(1+√2)，体积用圆片积分 π∫₁∞(1/x²−1/(1+x²))dx。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-2-20",
+      "topicId": "huali.math.c11.s02.t02",
+      "type": "legacy",
+      "reason": "极角 0 至 π/3，两条径向边界半径比 √2。先积 dr/r 得 ln2/2，再令 u=tanθ 积余下角度。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-3-1",
+      "topicId": "huali.math.c10.s02.t01",
+      "type": "legacy",
+      "reason": "在 y=1 沿 x 的差商因 |x| 左右符号不同；x=0 附近切面是 ln y，y 偏导为1。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2023-3-11",
+      "topicId": "huali.math.c03.s09.t01",
+      "type": "legacy",
+      "reason": "令 u=1/x，sin u/u=1−u²/6+o(u²)，cos u=1−u²/2+o(u²)，合得 2/3。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-3-14",
+      "topicId": "huali.math.c08.s03.t01",
+      "type": "legacy",
+      "reason": "乘 t 将平均式改写成 ∫₀ᵗf=f(t)−t²，故 f′−f=2t。配初值 f(0)=0。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-3-17",
+      "topicId": "huali.math.c04.s01.t02",
+      "type": "legacy",
+      "reason": "初值给 a+b=0、a−1=0；对应隐函数的 y 二阶导为 −2，且一阶导为0，故局部极大。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2023-3-19",
+      "topicId": "huali.math.c11.s02.t02",
+      "type": "legacy",
+      "reason": "极坐标 r≤2cosθ、|θ|≤π/2；以 |θ|=π/3 区分径向上界是否超过1，对 |r−1|r 分段积分。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2022-1-1",
+      "topicId": "huali.math.c02.s03.t01.n02",
+      "type": "legacy",
+      "reason": "f(x)/ln x→1 且 ln x→0，只能推出 f(x)→0；不能推断题未给定的 f(1)。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2022-1-3",
+      "topicId": "huali.math.c02.s03.t01.n01",
+      "type": "legacy",
+      "reason": "cos xₙ∈[0,1]，在这段 sin 有连续反函数，像收敛可推出 cos xₙ 收敛。正负交替说明 xₙ 不必收敛。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-1-4",
+      "topicId": "huali.math.c05.s03.t01",
+      "type": "legacy",
+      "reason": "由 x/2<ln(1+x)<x 与 1+sin x<2(1+cos x)，对正区间逐点比较得 I₁<I₂<I₃。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-1-11",
+      "topicId": "huali.math.c10.s04.t01",
+      "type": "legacy",
+      "reason": "在 (0,1) 梯度为 (0,4)，最大单位方向导数即梯度模4。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2022-1-12",
+      "topicId": "huali.math.c06.s04.t02",
+      "type": "legacy",
+      "reason": "令 u=√x 化为 4∫₁ᵉln u du，分部积分后为4。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-1-13",
+      "topicId": "huali.math.c10.s10.t02",
+      "type": "legacy",
+      "reason": "s=x+y≥0 给 x²+y²≤s²；s²e⁻ˢ 在 s=2 取最大4e⁻²，坐标轴取等。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-1-17",
+      "topicId": "huali.math.c08.s03.t01",
+      "type": "legacy",
+      "reason": "积分因子 e^√x，特解 2x，初值定 y=2x+e^(1−√x)；无穷远斜线 y=2x。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-1-18",
+      "topicId": "huali.math.c11.s02.t02",
+      "type": "legacy",
+      "reason": "按 x=0 分左右，右片半径2，左片边界为 r(sinθ−cosθ)=2。乘雅可比分别积分得 π−2 和 π。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2022-2-1",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "type": "legacy",
+      "reason": "比值趋1可平方和构造差；反向的平方条件可取 β=−α 反驳，正确为(1)(3)(4)。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-2",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "type": "legacy",
+      "reason": "换成 x∈[0,2]、y∈[0,x]，先积 y，再代 u=1+x³，得 2/3。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-3",
+      "topicId": "huali.math.c04.s01.t01",
+      "type": "legacy",
+      "reason": "二阶导存在保证 f′ 在该点连续，f′(x₀)>0 可推邻域 f′正。仅一点二阶导正不能保证邻域凹凸。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-4",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "写 F=H(x−y)，H′=∫₀ˢf，H″=f(s)，一阶偏导异号、纯二阶偏导同值。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-5",
+      "topicId": "huali.math.c07.s06.t01",
+      "type": "legacy",
+      "reason": "在0端为 x⁻ᵖln x，收敛要 p<1；在1端等阶 −(1−x)^p，收敛要 p>−1。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2022-2-11",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "type": "legacy",
+      "reason": "取对数，ln((1+eˣ)/2)∼x/2、cot x∼1/x，积趋 1/2，最后指数还原。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-12",
+      "topicId": "huali.math.c02.s09.t02",
+      "type": "legacy",
+      "reason": "在 (1,1) 一次隐微分给 y′=−3/4。二次求导给 4y″+2+2y′+6(y′)²=0。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-13",
+      "topicId": "huali.math.c06.s03.t01.n01",
+      "type": "legacy",
+      "reason": "分子配 2x−1 后，对数端点相消，剩 4/[(x−1/2)²+3/4] 的反正切积分。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-14",
+      "topicId": "huali.math.c08.s09.t01",
+      "type": "legacy",
+      "reason": "特征式为 r[(r−1)²+4]，根 0 与 1±2i，写出三项实通解。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2022-2-15",
+      "topicId": "huali.math.c07.s02.t01",
+      "type": "legacy",
+      "reason": "极坐标面积为 1/2∫₀^(π/3)sin²(3θ)dθ=π/12。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2022-2-17",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "有限极限先迫 f(1)=0。两内增量均 ∼x²，分子除 x² 趋 −2f′(1)，故 f′(1)=−1。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-2-18",
+      "topicId": "huali.math.c07.s03.t01",
+      "type": "legacy",
+      "reason": "解 y=x²/4−ln x/2。弧长根式 √(1+y′²) 恰化为 (x+1/x)/2，积得 (e²+1)/4。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2022-2-20",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "链式得 gₓ=(4x−2y)e⁻ʸ，积分恢复 f=(u²+v²)e^(−u−v)。原点极小，(1,1) 为鞍点，详细解析有恢复步骤。",
+      "tier": "stretch"
     }
   ]
 };
