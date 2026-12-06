@@ -20,4 +20,6 @@
 
 - [v1.7 · 专注练习](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7)（GitHub Pages 回退点）
 
-- [v1.7.1 · 高数目录返回](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7.1)（GitHub Pages 当前版本）
+- [v1.7.1 · 高数目录返回](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7.1)（GitHub Pages 回退点）
+
+- [v1.7.2 · 精简设置](https://github.com/Ryan-evo/Ryan-OS/releases/tag/v1.7.2)（GitHub Pages 当前版本）
