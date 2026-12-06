@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.REVIEWED_RELEASE == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || '5213344c6c4588b564fb0b6dfa11703706777668' }}
+          ref: ${{ env.REVIEWED_RELEASE == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || '94c701bdc803075a112801d7e2ab7628bee0edcf' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -74,7 +74,7 @@ jobs:
         if: env.REVIEWED_RELEASE == 'v1.5'
         run: |
           python3 -m pip install playwright
-          python3 -m playwright install --with-deps chromium
+          python3 -m playwright install --with-deps --only-shell chromium
           python3 ryan-v4/scripts/test-v15-home.py dist
       - uses: actions/upload-pages-artifact@v4
         with:
