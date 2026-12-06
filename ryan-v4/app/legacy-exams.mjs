@@ -5,8 +5,18 @@ import {filterLegacyPapers,legacyAuditRows,legacyPracticePolicy,visibleLegacyPap
 const title = paper => paper.year+' 年 · '+paper.track;
 const localPackage = document.documentElement.dataset.local === 'true';
 const examIndex = active => readResource(active,'legacy-exam','index');
-export async function hasLegacyExams(active){
-  return localPackage || Boolean((await examIndex(active))?.length);
+export async function legacyExamShelf(active){
+  // A missing archive entry must not prevent the main math directory loading.
+  const source=await examIndex(active).catch(()=>undefined);
+  const index=visibleLegacyPaperIndex(source || (localPackage ? await load('index').catch(()=>[]) : []));
+  if(!index.length)return null;
+  const tracks=['数学一','数学二','数学三'];
+  const entry=(label,papers,query)=>rowLink(label,'/legacy-exams','',`${papers.length} 套`,query);
+  return el('details',{class:'book-shelf'},el('summary',{},'考研原卷'),
+    rows([entry('全部原卷',index),...tracks.flatMap(track=>{
+      const papers=filterLegacyPapers(index,'',track);
+      return papers.length ? [entry(track,papers,{track})] : [];
+    })]));
 }
 
 async function load(name){

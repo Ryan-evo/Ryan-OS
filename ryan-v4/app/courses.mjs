@@ -1,5 +1,5 @@
 import { readResource } from './storage.mjs';
-import { hasLegacyExams } from './legacy-exams.mjs';
+import { legacyExamShelf } from './legacy-exams.mjs';
 import { mathTopicTiers } from './practice.mjs';
 import { button, crumbs, definition, el, formula, heading, href, kindNames, link, message, modules, rowLink, rows,
   section, textMath, values } from './ui.mjs';
@@ -151,7 +151,7 @@ export async function mathCourse(ctx, id, query) {
   const topic = chapter?.topics.find(t => t.id === id);
   if (id && !stage) return message('这个知识点不在当前目录中。', 'warn');
   if (!stage) {
-    const showLegacy = await hasLegacyExams(ctx.active);
+    const originalShelf = await legacyExamShelf(ctx.active);
     const topics = stages.flatMap(s => s.chapters.flatMap(c => c.topics.map(t => ({ ...t, chapter: c.title }))));
     const search = el('input', { type: 'search', placeholder: '搜索知识点', 'aria-label': '搜索数学知识点' });
     const found = el('div', { hidden: true });
@@ -178,14 +178,9 @@ export async function mathCourse(ctx, id, query) {
         rows([...grouped].map(([chapter,count]) => rowLink(chapter,'/questions/math','',count+' 题',
           { scope:'sourcebook:'+JSON.stringify([source,chapter]), title:chapter }))));
     });
-    const archived = books.filter(row => row.mathClassificationStatus === 'out_of_scope').length;
-    const held = books.filter(row => row.mathClassificationStatus === 'in_scope' && row.state === 'pending').length;
     const panel = el('div', {},
       el('div',{class:'filters'},search),el('div',{class:'subject-columns'},el('div',{},directory,found),
-        section('按原书学习',shelves,showLegacy && rowLink('考研原卷','/legacy-exams','按年份、科目查找 · 保留原题号'),archived > 0 && link(`超纲归档 · ${formatNumber(archived)} 题`,
-          '/questions/math',{scope:'outside-syllabus',title:'超纲归档',archive:'1'}),
-        held > 0 && link(`质量待核 · ${formatNumber(held)} 题`,
-          '/questions/math',{scope:'quality-hold',title:'质量待核',archive:'1'}))));
+        section('按原书学习',shelves,originalShelf)));
     return mathHub(ctx, 'practice', panel, stages);
   }
   const current = topic || chapter || stage;
