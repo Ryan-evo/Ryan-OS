@@ -2070,6 +2070,258 @@ const reviewed = {
       "type": "legacy",
       "reason": "链式得 gₓ=(4x−2y)e⁻ʸ，积分恢复 f=(u²+v²)e^(−u−v)。原点极小，(1,1) 为鞍点，详细解析有恢复步骤。",
       "tier": "stretch"
+    },
+    {
+      "id": "exam-2022-3-2",
+      "topicId": "huali.math.c02.s02.t01",
+      "type": "legacy",
+      "reason": "序列趋1，且 a₁=2>1、a₂=√2−1/2<1。充分远的尾段落在这两值之间，最大与最小都可从有限前项取得。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-3-12",
+      "topicId": "huali.math.c06.s03.t01.n01",
+      "type": "legacy",
+      "reason": "分子写成 (2x+2)−6，先积对数，后二次式配方。两端反正切差 π/6，结果 ln3−π/√3。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2022-3-13",
+      "topicId": "huali.math.c02.s09.t02",
+      "type": "legacy",
+      "reason": "以 2π 为中心，sin 的值反号使两指数项交换，f 关于中心为偶，奇数阶导在中心为0。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2022-3-14",
+      "topicId": "huali.math.c11.s01.t02",
+      "type": "legacy",
+      "reason": "对固定 x 换 u=y−x 后内积恒为 e−1，外积仍 e−1，二重积分为 (e−1)²。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2022-3-18",
+      "topicId": "huali.math.c10.s11.t01",
+      "type": "legacy",
+      "reason": "固定 Q 时约束 x³y=(Q/12)^6，最小投入成本由 y=x/4 取到；成本边际为 √(Q/6)。利润严格凹，方程 1160−3Q−√(Q/6)=0 给 Q=384。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2021-1-1",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "展开 eˣ 得 f(x)=1+x/2+o(x)，与 f(0)=1 配合，导数1/2非零。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-1-2",
+      "topicId": "huali.math.c10.s02.t02",
+      "type": "legacy",
+      "reason": "沿两条曲线在基点求导得 fₓ+fᵧ=1、fₓ+2fᵧ=2。解得全微分 dy。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-1-3",
+      "topicId": "huali.math.c03.s09.t01",
+      "type": "legacy",
+      "reason": "乘 (x−x³/6+O(x⁵))(1−x²+O(x⁴))，得 x−7x³/6+O(x⁵)。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-1-4",
+      "topicId": "huali.math.c05.s01.t01",
+      "type": "legacy",
+      "reason": "取长度1/n的小区间，节点 (2k−1)/(2n) 为中点，正确权重是1/n。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-1-11",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "分母配方成 (x+1)²+1，反正切端点差为 π/2−π/4。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-1-12",
+      "topicId": "huali.math.c02.s09.t02",
+      "type": "legacy",
+      "reason": "t=0 处 x′=3，y′=0，y″=6，所以参数二阶导数为 6/3²=2/3。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-1-13",
+      "topicId": "huali.math.c08.s06.t01",
+      "type": "legacy",
+      "reason": "在含1的正半轴设 y=x²v，方程化 x²v″+5xv′=0，初值 v(1)=1、v′(1)=0，故 y=x²。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-1-17",
+      "topicId": "huali.math.c03.s09.t01",
+      "type": "legacy",
+      "reason": "分子 1+x+O(x³)，第一分式为 1/x+1/2+O(x)，1/sin x=1/x+O(x)，得 1/2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-1-19",
+      "topicId": "huali.math.c10.s11.t01",
+      "type": "legacy",
+      "reason": "消去 z 得 (x+2)²+2(y+1/2)²=81/2，z 的范围是 [12,66]，由椭圆上线性式的柯西等号条件取端点。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2021-2-1",
+      "topicId": "huali.math.c02.s04.t01.n04",
+      "type": "legacy",
+      "reason": "被积式与 t³ 等价，积分与 x⁸/4 等价，除 x⁷ 后趋零。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-2-3",
+      "topicId": "huali.math.c04.s08.t01",
+      "type": "legacy",
+      "reason": "对 V=πr²h 与 S=2πr²+2πrh 求时间导数，代 r=10、h=5、r′=2、h′=−3 得 −100π 和 40π。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-2-4",
+      "topicId": "huali.math.c04.s01.t03",
+      "type": "legacy",
+      "reason": "令 t=b/a。t≤0 时至多一根；t>0 两端趋无穷，唯一极小值 t(1−ln t)<0 才有两根，故 t>e。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-2-5",
+      "topicId": "huali.math.c03.s09.t01",
+      "type": "legacy",
+      "reason": "利用 cos x=1−x²/2+o(x²) 取倒数，得到 1+x²/2+o(x²)。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-2-11",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "被积函数为偶；正半轴令 u=x²，合为 ∫₀∞3⁻ᵘdu=1/ln3。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-2-14",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "type": "legacy",
+      "reason": "换序为 y∈[1,t]、x∈[1,y²]。在 π/2 处对上限求导，再积 sin(x/t)，得 (π/2)cos(2/π)。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2021-2-15",
+      "topicId": "huali.math.c08.s09.t01",
+      "type": "legacy",
+      "reason": "特征 r³−1 分解为 (r−1)(r²+r+1)，写成一个实指数与一对阻尼正余弦。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-2-18",
+      "topicId": "huali.math.c04.s04.t01",
+      "type": "legacy",
+      "reason": "x 的正负两侧分别作除法得 x−1+1/(1+x) 与 −x+1−1/(1+x)，再按二阶导、极点与无穷端判断。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2021-2-21",
+      "topicId": "huali.math.c11.s02.t02",
+      "type": "legacy",
+      "reason": "区域 0≤θ≤π/4、0≤r≤√(cos2θ)。先积 r³，角度项再用 u=cos2θ，得 1/48。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-3-11",
+      "topicId": "huali.math.c02.s09.t01",
+      "type": "legacy",
+      "reason": "链式法则两负号抵消，在1代得 sin(e⁻¹)/(2e)。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-3-12",
+      "topicId": "huali.math.c07.s06.t01",
+      "type": "legacy",
+      "reason": "在3处分开反常积分。两段以 |x²−9| 换元，分别得2和4，和6。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-3-13",
+      "topicId": "huali.math.c07.s04.t01",
+      "type": "legacy",
+      "reason": "圆片法为 π∫₀¹x sin²(πx)dx；反射对称把 x 替为平均1/2，结果 π/4。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2021-3-17",
+      "topicId": "huali.math.c02.s03.t01.n02",
+      "type": "legacy",
+      "reason": "右侧极限 aπ/2+e，左侧 −aπ/2+e⁻¹，令相等求 a。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2021-3-18",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "先在 y=0 取横截面最小，再对 x 求导 (2x−1)(x+1)/x³；两连通分支分别在 1/2 与 −1 有极小。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2021-3-19",
+      "topicId": "huali.math.c11.s02.t01.n02",
+      "type": "legacy",
+      "reason": "令 u=x+y、v=x−y，雅可比1/2，域为 0≤v≤u 且 u²+v²≤2；在 u=1 分片再积，得 (e−1)²/8。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2020-1-1",
+      "topicId": "huali.math.c02.s04.t01.n04",
+      "type": "legacy",
+      "reason": "四项主阶分别为 x³、x^(5/2)、x³、x⁵，最高阶为 D。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2020-1-2",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "可导与 f(x)→0 给 f(0)=0、f=O(x)，故除 √|x| 趋0；反向不可忽略点值。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2020-1-3",
+      "topicId": "huali.math.c10.s02.t02",
+      "type": "legacy",
+      "reason": "二元可微给 f=fₓx+fᵧy+o(r)，法向点积的线性项抵消，商的极限为0。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2020-1-9",
+      "topicId": "huali.math.c03.s09.t01",
+      "type": "legacy",
+      "reason": "两个倒数展开分别为 1/x−1/2+O(x)、1/x+1/2+O(x)，相减为 −1。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2020-1-10",
+      "topicId": "huali.math.c02.s09.t02",
+      "type": "legacy",
+      "reason": "参数求导先化 dy/dx=1/t，再对 t 求导并除 dx/dt，代 t=1 得 −√2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2020-1-11",
+      "topicId": "huali.math.c08.s08.t01",
+      "type": "legacy",
+      "reason": "特征根实部均负，因此 f、f′在无穷远趋0。积分原方程得 ∫₀∞f=n+am。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2020-1-12",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "先对 y 求偏导得 x e^(x³y²)，再对 x 求导并代 (1,1)，得 4e。",
+      "tier": "applied"
     }
   ]
 };
