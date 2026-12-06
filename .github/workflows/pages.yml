@@ -8,8 +8,9 @@ on:
         description: Reviewed website snapshot to publish
         required: true
         type: choice
-        default: v1.3
+        default: v1.4
         options:
+          - v1.4
           - v1.3
           - v1.2
           - on-demand
@@ -24,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || inputs.release == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || inputs.release == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' }}
+          ref: ${{ inputs.release == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || inputs.release == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || inputs.release == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || inputs.release == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -46,7 +47,7 @@ jobs:
           test ! -e dist/legacy-exams
           test ! -e dist/private
           case "$REVIEWED_RELEASE" in
-            v1.2|v1.3) grep -Fq "data-release=\"$REVIEWED_RELEASE\"" dist/index.html && test -d dist/study-resources/quick || exit 1 ;;
+            v1.2|v1.3|v1.4) grep -Fq "data-release=\"$REVIEWED_RELEASE\"" dist/index.html && test -d dist/study-resources/quick || exit 1 ;;
           esac
           python3 - <<'PY'
           from pathlib import Path
