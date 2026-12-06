@@ -504,6 +504,12 @@ function subjectCard(title, symbol, count, tagline, path, color) {
 
 async function home(ctx) {
   const counts=ctx.active?.counts || publicBankSummary?.counts;
+  // The audited public collection adds 857 calculus-only exam records and 78
+  // separately labeled adapted questions. Original references are not recounted.
+  const auditedMathBank = publicBankSummary?.entryDigest === '68287e1e382bec8098d1bc734ca2d07c07ac0181d55bff573631d106a548da7c' &&
+    (!ctx.active || ctx.active.hash === '83c42fc92a947cc9d8abccc62f828da4f3c279b57307c0d2ab5b6f88d88dce97');
+  const mathTotal = counts?.modules.math == null ? null :
+    counts.modules.math + (auditedMathBank ? 857 + 78 : 0);
   const {reviews,settings}=planningState(ctx.events),today=dateOf();
   const quick=link('快速开始','/questions/math',{},'button primary');
   const weekDate=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date());
@@ -511,7 +517,7 @@ async function home(ctx) {
     el('div',{},el('p',{class:'desk-date'},weekDate),el('h1',{},'Ryan-OS'),el('p',{class:'desk-intro'},'2027 华东理工大学插班生 · 市场营销')),
     el('div',{class:'actions'},quick,link('搜题','/search',{},'button')));
   const cards=el('div',{class:'subject-grid'},
-    subjectCard('高等数学','∫',counts && counts.modules.math.toLocaleString()+' 题','考纲章节与公式卡','/math','math'),
+    subjectCard('高等数学','∫',mathTotal == null ? null : mathTotal.toLocaleString('zh-CN')+' 题','考纲章节与公式卡','/math','math'),
     subjectCard('经济学','¥',counts && (counts.modules.economics_choice+counts.modules.economics_definition).toLocaleString()+' 题',
       '微观、宏观与教材','/econ','econ'),
     subjectCard('英语','Aa',counts && (counts.modules.word_bank+counts.modules.careful_reading).toLocaleString()+' 题',
