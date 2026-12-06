@@ -1258,6 +1258,272 @@ const reviewed = {
       "tier": "applied",
       "type": "legacy",
       "reason": "合并为 [√(1+x²)−cos x]/(x sin x)，分子 x²+O(x⁴)、分母∼x²，极限 1。"
+    },
+    {
+      "id": "exam-2025-1-4",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "type": "legacy",
+      "reason": "0≤y≤4 时，不等式 x²≥4−y 将横截面拆成左右对称的两个区间；f 无对称假设，不能乘2代替两段，选 A。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-2-7",
+      "topicId": "huali.math.c11.s01.t02",
+      "type": "legacy",
+      "reason": "全域积分等于对角线下三角形积分的 2 倍。2n 网格小格面积 1/(4n²)，乘2为 1/(2n²)，故 D；反对角线 x+y=1 并不因 f(x,y)=f(y,x) 得到同样关系。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2026-2-11",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "x→0⁺ 时与 x^(1−p) 等价，要求 p<2；x→∞ 时与 (π/2)x^(−p−1) 等价，要求 p>0。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-2-12",
+      "topicId": "huali.math.c03.s09.t01",
+      "type": "legacy",
+      "reason": "写成 [sin x−ln(1+x)]/(x sin x)，分子 x²/2+O(x³)，分母∼x²，取 1/2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-3-1",
+      "topicId": "huali.math.c04.s07.t01",
+      "type": "legacy",
+      "reason": "x→0⁺ 时 xe^(1/x)→∞，所以 x=0 是铅直渐近线；正负无穷远 y=x+1+O(1/x)，没有水平渐近线，选 C。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-1-3",
+      "topicId": "huali.math.c04.s04.t01",
+      "type": "legacy",
+      "reason": "按本卷凹为下凸的约定，三弦斜率不等式给固定右端点的割线斜率不减。A 可单改 f(0) 反驳，其逆也不成立。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-1-13",
+      "topicId": "huali.math.c02.s09.t02",
+      "type": "legacy",
+      "reason": "用 (d/dt)(y′ₜ/x′ₜ)/x′ₜ。t=π/4 时 x′ₜ=2、x″ₜ=0、y″ₜ=−√2/2，故二阶导 −√2/8。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-1-14",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "对 ln(1+x)/x² 分部积分，边界贡献 ln2；余项为 ∫₁∞dx/[x(1+x)]=ln2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-1-17",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "驻点 (0,0) 与 (−2,0)。前者沿两坐标轴异号；后者 Hessian 对角元 −4e⁻²、−2e⁻²，为极大 8e⁻²。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-1-18",
+      "topicId": "huali.math.c08.s08.t01",
+      "type": "legacy",
+      "reason": "u=xy，混偏相等给 (f/u)′=(f″/u)′，初值定 f″−f=−u，常系数方程通解代初值得 u+e^(1−u)−e^(u−1)。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2026-1-20",
+      "topicId": "huali.math.c03.s05.t01",
+      "type": "legacy",
+      "reason": "严格递增令 f(t)>f(−t)，故 a>0。F 在 −1、0、1 处均为 0，两次对相邻区间用罗尔，再对 F′ 用一次。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2026-2-2",
+      "topicId": "huali.math.c08.s07.t01",
+      "type": "legacy",
+      "reason": "非齐次线性算子给 2λ+μ=1、λ−2μ=0，得 λ=2/5、μ=1/5。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-2-6",
+      "topicId": "huali.math.c02.s09.t01",
+      "type": "legacy",
+      "reason": "f(1)=0，且链式求 f′(1)=3e/2，反函数导数为其倒数 2/(3e)，选 B。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-2-13",
+      "topicId": "huali.math.c04.s06.t01",
+      "type": "legacy",
+      "reason": "隐微分给 y′(0)=−√3、y″(0)=2，曲率半径 (1+y′²)^(3/2)/|y″|=4。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-2-14",
+      "topicId": "huali.math.c10.s05.t01",
+      "type": "legacy",
+      "reason": "x=1 时内点为 (0,0)，内层导数向量 (1,−π)，与 (π,3) 点积得 −2π。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2026-2-15",
+      "topicId": "huali.math.c05.s06.t01",
+      "type": "legacy",
+      "reason": "反导数为 (2+x)ln(2+x)−(2+x)，端点差除区间长度 2，得 3ln2−1。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2026-2-17",
+      "topicId": "huali.math.c11.s02.t02",
+      "type": "legacy",
+      "reason": "角度 π/4 至 3π/4、半径 0 至 √2；角积分 √2，径向 ∫r²sin r 分部积分，得到 4sin√2−2√2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-2-18",
+      "topicId": "huali.math.c05.s04.t01.n01",
+      "type": "legacy",
+      "reason": "x≠0 时换 u=xt 得 f=(1/x)∫₀^(x³)g，求导得两项，均为 O(|x|)；f(0)=0、f(x)=O(x²)，所以 f′(0)=0 且导数连续。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2026-2-20",
+      "topicId": "huali.math.c07.s04.t01",
+      "type": "legacy",
+      "reason": "二阶导变号得 M=(1/√3,3/4)。线段和曲线两段分别作圆片积分，尾段为广义积分，得 π²/6−√3π/16。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2026-2-21",
+      "topicId": "huali.math.c08.s06.t01",
+      "type": "legacy",
+      "reason": "令 v=y′/x²，方程化为 v′=v²，v(3)=−1，故 y′=−x²/(x−2)。积分并代 y(3)=1/2。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2026-3-4",
+      "topicId": "huali.math.c05.s03.t01",
+      "type": "legacy",
+      "reason": "在题设的连续购入、以可微持仓描述的口径下，总成本为 ∫p(t)q′(t)dt，除净购入份额 q(T)−q(0)，是积分加权平均。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2026-3-14",
+      "topicId": "huali.math.c08.s08.t01",
+      "type": "legacy",
+      "reason": "通解为 C₁+C₂e²ˣ−eˣ，代 y(0)=1、y′(0)=1 得两常数均为 1。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2026-3-20",
+      "topicId": "huali.math.c11.s02.t01.n02",
+      "type": "legacy",
+      "reason": "矩形区域先积 y，变成 ∫₀¹[1/√(1+x²)−1/√(2+x²)]dx，取对数反导得参考值。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-1-1",
+      "topicId": "huali.math.c04.s05.t01",
+      "type": "legacy",
+      "reason": "f′=e^(x²)sin x 由负转正；g 是解析函数且 g=x³+O(x⁵)，故 g″=6x+O(x³) 变号，选 B。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-1-3",
+      "topicId": "huali.math.c02.s03.t01.n01",
+      "type": "legacy",
+      "reason": "若 f→L，将 ∫(f−L)/x 拆固定首段和 ε 控制的尾段，得平均值也趋 L。逆无效，sin x 给反例。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-1-17",
+      "topicId": "huali.math.c06.s03.t01.n01",
+      "type": "legacy",
+      "reason": "被积式分为 [1/(x+1)+(−x+3)/(x²−2x+2)]/5。配凑后二次式对数项和反正切项给 3ln2/10+π/10。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-1-18",
+      "topicId": "huali.math.c08.s06.t01",
+      "type": "legacy",
+      "reason": "代入题给 g=f(x/y) 后得 u²f″+uf′=1，即 (uf′)′=1/u。积分并用 f(1)=1、f′(1)=2 定常数。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2025-2-1",
+      "topicId": "huali.math.c10.s06.t01",
+      "type": "legacy",
+      "reason": "关于 z 的系数 1+1/z 非零，分别对变上、下限求导再相加，得到 z/(1+z)·(e⁻ˣ²−e⁻ʸ²)。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-3",
+      "topicId": "huali.math.c08.s08.t01",
+      "type": "legacy",
+      "reason": "所有基解广义积分收敛当且仅当两特征根实部均负，相当于根和 2a<0、根积 a+2>0，得 −2<a<0。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2025-2-7",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "前三式由分子趋零限定 f(0) 符号或值。带 |f| 的差商在 f(0)=0 时左右符号相反，极限只能为 0；非零时邻域符号恒定，四条均成立。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2025-2-11",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "要求区间内无极点，a>−2。拆成 1/x−2/(2x+a)，积分为 ln(1+a/2)，等于 ln2 得 a=2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-12",
+      "topicId": "huali.math.c04.s07.t01",
+      "type": "legacy",
+      "reason": "在正负无穷远均可写成 x(1−3/x+1/x³)^(1/3)=x−1+O(1/x)，有限点无发散。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-13",
+      "topicId": "huali.math.c05.s01.t01",
+      "type": "legacy",
+      "reason": "化为 t ln t 的等分黎曼和，t=0 连续补 0；∫₀¹tln t dt=−1/4。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-14",
+      "topicId": "huali.math.c02.s09.t01",
+      "type": "legacy",
+      "reason": "t=0 给 y=1、x′ₜ=2；微分积分上限等式得 e⁻¹y′ₜ=2，故 dy/dx=e。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-15",
+      "topicId": "huali.math.c08.s04.t01",
+      "type": "legacy",
+      "reason": "原式是一次齐次系数，也可直接识别为 d(2xy−3x²/2−5y²/2)。代初值定常数，1 附近 2x−5y≠0 可确定正规支。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-18",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "分母 ln(1−x²)=−x²+o(x²)，指数为 1+2x+2x²+o(x²)，推出 f(x)=2+5x+o(x)，用连续性定 f(0)=2 后得导数 5。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2025-2-19",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "先从 fₓ 积分，再由 fᵧ 定 y 项，得 (y+2−x²)e⁻ʸ。驻点只有 (0,−1)，两方向二阶偏导均负，极大值 e。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2025-2-20",
+      "topicId": "huali.math.c11.s02.t02",
+      "type": "legacy",
+      "reason": "两圆交域据 θ=π/4 对称折半，r≤4sinθ 的半片上积 r³(1−sin2θ)，两倍结果 12π−112/3。",
+      "tier": "stretch"
     }
   ]
 };
