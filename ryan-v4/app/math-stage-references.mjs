@@ -1524,6 +1524,265 @@ const reviewed = {
       "type": "legacy",
       "reason": "两圆交域据 θ=π/4 对称折半，r≤4sinθ 的半片上积 r³(1−sin2θ)，两倍结果 12π−112/3。",
       "tier": "stretch"
+    },
+    {
+      "id": "exam-2025-3-1",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "type": "legacy",
+      "reason": "将四项各与 x 作比，分别趋于 −1、1/2、1、1/2，选 C。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2025-3-4",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "type": "legacy",
+      "reason": "三角域 0≤x≤y≤1，换序后先对 y 从 x 积到1，得 ∫₀¹(1−x)f(x)dx，选 D。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2025-3-11",
+      "topicId": "huali.math.c04.s07.t01",
+      "type": "legacy",
+      "reason": "反解得 g(t)=3(e^(2t)−1)/(e^(2t)+1)，两端极限分别为 ±3。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2025-3-13",
+      "topicId": "huali.math.c08.s03.t01",
+      "type": "legacy",
+      "reason": "在 x>0 有 (y/x)′=−eˣ，初值使积分常数为0，故 y=−xeˣ。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2025-3-14",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "令 J=∫ᵧˣe⁻ᵗ²dt，点上 z=1、(xJ)ₓ=e⁻¹、(xJ)ₓₓ=0；两次隐微分得 zₓ=e⁻¹/2，zₓₓ=zₓ²/2。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2025-3-19",
+      "topicId": "huali.math.c11.s02.t01.n02",
+      "type": "legacy",
+      "reason": "固定 x∈[0,1]，y∈[x²,√x]。区域关于 y=x 对称，展开后的 2(x−y) 积分为0，其余按幂积分得 71/210。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-1-1",
+      "topicId": "huali.math.c05.s04.t01.n01",
+      "type": "legacy",
+      "reason": "两处被积函数皆为偶函数，从0起积得到奇函数；后一积分的上限 sin x 也为奇函数。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-1-4",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "可导保证 f(0)=lim f=0，故 f(x)/x 恰是差商，选 B；A、C 均可单改 f(0) 推翻。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-1-11",
+      "topicId": "huali.math.c02.s04.t01.n03",
+      "type": "legacy",
+      "reason": "指数的对数为 sin x·ln(1+ax²)=ax³+o(x³)，还原指数后系数仍 a，故 a=6。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-1-12",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "内向量一阶导在0为0，高阶链式法则只剩梯度与内二阶导 (−1,2) 点积，得 5。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-1-14",
+      "topicId": "huali.math.c08.s02.t01",
+      "type": "legacy",
+      "reason": "令 u=x+y，u′=1+1/u²，故 dx/du=u²/(1+u²)。积分与初值给 y=arctan(x+y)−π/4，取含 (1,0) 的正规支。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-1-17",
+      "topicId": "huali.math.c11.s02.t01.n02",
+      "type": "legacy",
+      "reason": "先积 x 得 √(1+y²)−1，再对 y 在 [−1,1] 积分，得 ln(1+√2)+√2−2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-1-18",
+      "topicId": "huali.math.c10.s10.t02",
+      "type": "legacy",
+      "reason": "切平面 x+y+z=3。设 s=x+y∈[0,3]，xy∈[0,s²/4]，夹 f 于 s³/4−s²+3 与 s³−s²+3，分别求可取到的极值。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-1",
+      "topicId": "huali.math.c02.s06.t01",
+      "type": "legacy",
+      "reason": "对数极限在 x=1 为1，两侧原函数均趋 e，是唯一第一类间断；x=0、2 至少一侧发散。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-2",
+      "topicId": "huali.math.c02.s09.t01",
+      "type": "legacy",
+      "reason": "原极限等于 2f′(2)，对应 t=1，参数求导 f′(2)=2e/3。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-2-3",
+      "topicId": "huali.math.c05.s04.t01.n01",
+      "type": "legacy",
+      "reason": "sin(t³) 为奇函数，从0积分为偶函数，代入奇函数 sin x 仍为偶；再从0积分，g 为奇。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-2-4",
+      "topicId": "huali.math.c02.s03.t01.n01",
+      "type": "legacy",
+      "reason": "eᵘ−e⁻ᵘ 是有连续反函数的双射；若其像数列收敛，则原数列也收敛。其余复合可取不同点同值作反例。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-2-5",
+      "topicId": "huali.math.c10.s02.t02",
+      "type": "legacy",
+      "reason": "绝对值 ≤x²+y² 给零微分；沿 x=y=(2πn)^(−1/2) 余弦为1，偏导的高阶项发散，故偏导不连续。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-6",
+      "topicId": "huali.math.c11.s02.t01.n01",
+      "type": "legacy",
+      "reason": "改按 y 先定，y∈[1/2,1]，x 从 π/6 到 arcsin y，选 A。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-2-7",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "只有(2)由尾部比较 x⁻ᵖ成立；(1)反例 1/(1+x)；(3)用 1/[(x+e)ln²(x+e)] 反驳。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-11",
+      "topicId": "huali.math.c04.s06.t01",
+      "type": "legacy",
+      "reason": "取参数 (t²,t)，在原点曲率2，法向沿 x 正方向，圆心 (1/2,0)、半径 1/2。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-2-12",
+      "topicId": "huali.math.c10.s10.t01",
+      "type": "legacy",
+      "reason": "驻点是 (1,1)、(2,1)。前者 Hessian 负定，后者两主方向异号。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-2-14",
+      "topicId": "huali.math.c02.s09.t02",
+      "type": "legacy",
+      "reason": "x²项五次导为零；莱布尼茨公式给 (x²+10x+20)eˣ，在1为31e。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-2-15",
+      "topicId": "huali.math.c05.s06.t01",
+      "type": "legacy",
+      "reason": "平均速度为 [9/2+2k/π]/3，令其等于5/2得 k=3π/2。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-2-17",
+      "topicId": "huali.math.c11.s02.t01.n02",
+      "type": "legacy",
+      "reason": "区域关于交换 x,y 对称，x−y 部分抵消；取 u=xy、v=y/x，区域为 [1/3,3]²，雅可比为 1/(2v)。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-18",
+      "topicId": "huali.math.c08.s08.t01",
+      "type": "legacy",
+      "reason": "题已给 x=eᵗ，化为 Y″−9Y=0，初值得 y=2x³；再以 u=4−x² 换元求尾问。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-19",
+      "topicId": "huali.math.c07.s04.t01",
+      "type": "legacy",
+      "reason": "圆片法得 V=π∫ₜ²ᵗx e⁻²ˣdx。对两端求导得到符号由 4e⁻²ᵗ−1 决定，在 ln2 取最大。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-2-20",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "把二阶链式展开后，纯偏导项抵消，只余 25fᵤᵥ；两次积分并用两条轴上的条件固定任意函数。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-3-1",
+      "topicId": "huali.math.c02.s06.t01",
+      "type": "legacy",
+      "reason": "绝对值小于1时函数等于1+x，绝对值大于等于1时为0；在1跳跃，在−1连续。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-3-2",
+      "topicId": "huali.math.c05.s03.t01",
+      "type": "legacy",
+      "reason": "|sin x| 以 π 为周期且每周期积分2；整数 k 含负数时按有向积分得到 2k。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-3-11",
+      "topicId": "huali.math.c02.s04.t01.n04",
+      "type": "legacy",
+      "reason": "被积函数 ∼t²/2，定向积分后 ∼x³/6，故 k=3。",
+      "tier": "core"
+    },
+    {
+      "id": "exam-2024-3-12",
+      "topicId": "huali.math.c07.s05.t01",
+      "type": "legacy",
+      "reason": "拆成 1/(x²−1)−1/(x²+4)，分别用对数和反正切，得 ln3/2−π/8。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-3-14",
+      "topicId": "huali.math.c04.s01.t03",
+      "type": "legacy",
+      "reason": "利润分段是 20Q−Q²/2−150 与 30Q−Q²−150，前段顶点 Q=20，后段递减，最大50。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2024-3-18",
+      "topicId": "huali.math.c10.s09.t01",
+      "type": "legacy",
+      "reason": "基点 z=−1，一阶隐导为 zₓ=−1、zᵧ=ln2；二阶隐导分别 −1 和 −2ln2。",
+      "tier": "stretch"
+    },
+    {
+      "id": "exam-2024-3-19",
+      "topicId": "huali.math.c04.s01.t03",
+      "type": "legacy",
+      "reason": "S′=2·2te⁻⁴ᵗ−te⁻²ᵗ，因子给 t=ln2 取峰值，积分代入得参考。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-1-2",
+      "topicId": "huali.math.c08.s08.t01",
+      "type": "legacy",
+      "reason": "所有解在整实轴有界，排除实部非零的根和产生 x 项的重根；只剩非零纯虚共轭根，a=0 且 b>0。",
+      "tier": "applied"
+    },
+    {
+      "id": "exam-2023-1-3",
+      "topicId": "huali.math.c02.s01.t01",
+      "type": "legacy",
+      "reason": "正侧 t=x/3、负侧 t=x，f′ 两侧均趋零，但 f′(x)/x 分别趋 2/9 和 −2，二阶导不存在。",
+      "tier": "applied"
     }
   ]
 };
