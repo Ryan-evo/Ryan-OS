@@ -1,39 +1,43 @@
 name: Publish Ryan-OS Pages
-run-name: Publish Ryan-OS Pages (${{ inputs.release }})
+run-name: Publish Ryan-OS Pages (${{ inputs.release || 'v1.1.72' }})
 
 on:
+  push:
+    branches: [main]
+    paths: ['docs/version-numbering.md']
   workflow_dispatch:
     inputs:
       release:
         description: Reviewed website snapshot to publish
         required: true
         type: choice
-        default: v1.7.2
+        default: v1.1.72
         options:
-          - v1.7.2
-          - v1.7.1
-          - v1.7
-          - v1.6
-          - v1.5
-          - v1.4
-          - v1.3
-          - v1.2
-          - on-demand
-          - classic
+          - v1.1.72
+          - v1.1.71
+          - v1.1.7
+          - v1.1.6
+          - v1.1.5
+          - v1.1.4
+          - v1.1.3
+          - v1.1.2
+          - v1.1.1
+          - v1.1.0
 
 env:
-  REVIEWED_RELEASE: ${{ inputs.release }}
+  REVIEWED_RELEASE: ${{ inputs.release || 'v1.1.72' }}
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == '[CF-Pages-Skip] Publish Ryan-OS version numbering only'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.REVIEWED_RELEASE == 'classic' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'on-demand' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || env.REVIEWED_RELEASE == 'v1.5' && 'c9439d631e5ca581c7ce98c1fdc6f33e3de87fe6' || env.REVIEWED_RELEASE == 'v1.6' && '6ca47dbbf085cd23674889900a7c3111b0791238' || env.REVIEWED_RELEASE == 'v1.7' && '7e65365dd27b7d244f5b79b5650bb7c49c36e0d2' || env.REVIEWED_RELEASE == 'v1.7.1' && 'f354a760d2572b6738da65f8f32db50a862f5fb0' || '568e529e3b31db48b6f94647e66e4a33be074065' }}
+          ref: ${{ env.REVIEWED_RELEASE == 'v1.1.0' && '412c8204f176bf194dc39f8bcab33c3538c0e93f' || env.REVIEWED_RELEASE == 'v1.1.1' && 'fd3a5e8427788a18b60b4898aeb9bddaca127df2' || env.REVIEWED_RELEASE == 'v1.1.2' && 'f1e2f256bdc3dc41004c16ae2781f4c533ef9bf6' || env.REVIEWED_RELEASE == 'v1.1.3' && '95fc8a4ba473d90c6bba98d9acdcaba29caa1ba1' || env.REVIEWED_RELEASE == 'v1.1.4' && '74410f2be98faedeb81bd2e6a0b99bc239a3aa23' || env.REVIEWED_RELEASE == 'v1.1.5' && 'c9439d631e5ca581c7ce98c1fdc6f33e3de87fe6' || env.REVIEWED_RELEASE == 'v1.1.6' && '6ca47dbbf085cd23674889900a7c3111b0791238' || env.REVIEWED_RELEASE == 'v1.1.7' && '7e65365dd27b7d244f5b79b5650bb7c49c36e0d2' || env.REVIEWED_RELEASE == 'v1.1.71' && 'f354a760d2572b6738da65f8f32db50a862f5fb0' || '8a8898fec2eb370e1602d6218cb064fa23cce46d' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -52,9 +56,22 @@ jobs:
           grep -Fq 'data-public-resources="true"' dist/index.html
           test ! -e dist/legacy-exams
           test ! -e dist/private
+          expected=''
           case "$REVIEWED_RELEASE" in
-            v1.2|v1.3|v1.4|v1.5|v1.6|v1.7|v1.7.1|v1.7.2) grep -Fq "data-release=\"$REVIEWED_RELEASE\"" dist/index.html && test -d dist/study-resources/quick || exit 1 ;;
+            v1.1.0|v1.1.1) ;;
+            v1.1.2) expected=v1.2 ;;
+            v1.1.3) expected=v1.3 ;;
+            v1.1.4) expected=v1.4 ;;
+            v1.1.5) expected=v1.5 ;;
+            v1.1.6) expected=v1.6 ;;
+            v1.1.7) expected=v1.7 ;;
+            v1.1.71) expected=v1.7.1 ;;
+            v1.1.72) expected=v1.1.72 ;;
+            *) exit 1 ;;
           esac
+          if [ -n "$expected" ]; then
+            grep -Fq "data-release=\"$expected\"" dist/index.html && test -d dist/study-resources/quick || exit 1
+          fi
           python3 - <<'PY'
           from pathlib import Path
           import hashlib, json
@@ -71,13 +88,13 @@ jobs:
           assert whole.hexdigest() == 'b1de21f4cae4d6421ecec62fbcfb656194088a03aa9eedf0d5f3f6b92e474f69'
           PY
       - name: Test v1.5 study navigation in an isolated Chromium session
-        if: env.REVIEWED_RELEASE == 'v1.5'
+        if: env.REVIEWED_RELEASE == 'v1.1.5'
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps --only-shell chromium
           python3 ryan-v4/scripts/test-v15-home.py dist
       - name: Test the v1.6 workspace, draft resume, and every math tier
-        if: env.REVIEWED_RELEASE == 'v1.6'
+        if: env.REVIEWED_RELEASE == 'v1.1.6'
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps --only-shell chromium
@@ -85,7 +102,7 @@ jobs:
           python3 ryan-v4/scripts/test-v16-resume.py dist
           python3 ryan-v4/scripts/test-v16-math-tiers.py dist
       - name: Test focused-study tiers and state in Chromium
-        if: env.REVIEWED_RELEASE == 'v1.7'
+        if: env.REVIEWED_RELEASE == 'v1.1.7'
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps --only-shell chromium
@@ -93,20 +110,20 @@ jobs:
           python3 ryan-v4/scripts/test-v16-math-tabs.py dist
           python3 ryan-v4/scripts/test-v16-resume.py dist
       - name: Test Math parent navigation on desktop and phone viewport
-        if: env.REVIEWED_RELEASE == 'v1.7.1'
+        if: env.REVIEWED_RELEASE == 'v1.1.71'
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps --only-shell chromium
           python3 ryan-v4/scripts/test-v171-math-back.py dist
       - name: Check out the previous reviewed version for compatibility testing
-        if: env.REVIEWED_RELEASE == 'v1.7.2'
+        if: env.REVIEWED_RELEASE == 'v1.1.72'
         uses: actions/checkout@v4
         with:
           ref: f354a760d2572b6738da65f8f32db50a862f5fb0
           path: _previous
           persist-credentials: false
       - name: Test public settings and previous backup compatibility
-        if: env.REVIEWED_RELEASE == 'v1.7.2'
+        if: env.REVIEWED_RELEASE == 'v1.1.72'
         run: |
           mkdir -p _previous/ryan-v4/app/vendor/katex
           cp -R ryan-v4/app/vendor/katex/. _previous/ryan-v4/app/vendor/katex/
@@ -138,3 +155,77 @@ jobs:
       - name: Publish the reviewed artifact
         id: deploy
         uses: actions/deploy-pages@v4
+
+  archive-numbering:
+    if: github.event_name == 'push'
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Verify live numbering-only deployment
+        run: |
+          set -euo pipefail
+          gh_base=https://ryan-evo.github.io/Ryan-OS
+          for attempt in {1..24}; do
+            if curl -fsSL "$gh_base/?numbering=$attempt" -o /tmp/live-index &&
+                grep -Fq 'data-release="v1.1.72"' /tmp/live-index; then break; fi
+            sleep 10
+          done
+          grep -Fq 'data-release="v1.1.72"' /tmp/live-index
+          curl -fsSL "$gh_base/study-resources/install.json" -o /tmp/bank.json
+          echo 'b5bed24bbcc06a2fac977b79f79bb4c013e78e1fbe2ce564fde1debb3b3656b6  /tmp/bank.json' | sha256sum -c
+      - name: Add aliases without moving history and update release titles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cat <<'EOF' >/tmp/rename-map
+            v1.0 v1.1.0
+            v1.1 v1.1.1
+            v1.2 v1.1.2
+            v1.3 v1.1.3
+            v1.4 v1.1.4
+            v1.5 v1.1.5
+            v1.6 v1.1.6
+            v1.7 v1.1.7
+            v1.7.1 v1.1.71
+          EOF
+          peel() {
+            local ref="$1" row oid kind
+            row=$(gh api "repos/$GH_REPO/git/ref/tags/$ref" --jq '.object | [.sha,.type] | @tsv')
+            read -r oid kind <<< "$row"
+            while [ "$kind" = tag ]; do
+              row=$(gh api "repos/$GH_REPO/git/tags/$oid" --jq '.object | [.sha,.type] | @tsv')
+              read -r oid kind <<< "$row"
+            done
+            test "$kind" = commit
+            printf '%s\n' "$oid"
+          }
+          : >/tmp/aliases
+          while read -r old alias; do
+            expected=$(peel "$old")
+            if actual=$(peel "$alias" 2>/dev/null); then test "$actual" = "$expected"; fi
+            printf '%s %s\n' "$alias" "$expected" >> /tmp/aliases
+          done </tmp/rename-map
+          if actual=$(peel v1.1.72 2>/dev/null); then test "$actual" = "$GITHUB_SHA"; fi
+          while read -r alias expected; do
+            if ! peel "$alias" >/dev/null 2>&1; then
+              gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$alias" -f sha="$expected" >/dev/null
+            fi
+            test "$(peel "$alias")" = "$expected"
+          done </tmp/aliases
+          gh release edit 'ryan-os-classic' --title 'Ryan-OS / CLASSIC v1.1.0 · CLASSIC 原版'
+          gh release edit 'v1.2' --title 'Ryan-OS / CLASSIC v1.1.2 · 快速开始'
+          gh release edit 'v1.3' --title 'Ryan-OS / CLASSIC v1.1.3 · 先选知识点，再选题'
+          gh release edit 'v1.4' --title 'Ryan-OS / CLASSIC v1.1.4 · 连续学习'
+          gh release edit 'v1.5' --title 'Ryan-OS / CLASSIC v1.1.5 · 精简学习首页'
+          gh release edit 'v1.6' --title 'Ryan-OS / CLASSIC v1.1.6 · 高数分层与首屏提速'
+          gh release edit 'v1.7' --title 'Ryan-OS / CLASSIC v1.1.7 · 专注练习'
+          gh release edit 'v1.7.1' --title 'Ryan-OS / CLASSIC v1.1.71 · 高数目录返回'
+          gh release edit 'v1.7.2' --title 'Ryan-OS / CLASSIC v1.1.72 · 旧编号存档'
+          if ! gh release view v1.1.72 >/dev/null 2>&1; then
+            gh release create v1.1.72 --target "$GITHUB_SHA" --title 'Ryan-OS / CLASSIC v1.1.72 · 精简设置' --latest --notes '版本编号统一，原 v1.7.2 的学习功能和题库不变。旧标签和链接保留。'
+          fi
+          test "$(peel v1.1.72)" = "$GITHUB_SHA"
